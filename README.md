@@ -4,7 +4,9 @@
 
 产品定位：Duolingo for Developers。Bytey 是独立开发的程序员闯关学习工具，与 Duolingo 无隶属关系。吉祥物 Bytey 是一只喜欢编程的小熊猫。
 
-目标仓库：jerikchan/bytey。当前域名首次打开时可读取同源旧版学习记录，不跨域同步。
+[打开 Bytey](https://bytey.jerikchan.workers.dev/) · [GitHub 仓库](https://github.com/jerikchan/bytey)
+
+当前域名首次打开时可读取同源旧版学习记录，不跨域同步。
 
 基于 Next.js App Router、TypeScript、React、Tailwind CSS 的中英文面试训练。静态导出，无需后台。题目代码以纯文本呈现。界面与角色为原创设计。练习数据存放在本机 localStorage，不同浏览器或网址各自记录。英文朗读使用系统 SpeechSynthesis，是否联网由设备语音引擎决定。口述题由用户自评。
 
@@ -12,7 +14,7 @@
 
 使用 Node 22.12+ 或 24，运行 npm ci 和 npm run dev。npm run build 会导出 out/。npm run offline 会额外生成可直接用浏览器打开的 Bytey.html。
 
-## 长期托管
+## 手动部署（可选）
 
 使用 npx wrangler login 登录自己的 Cloudflare 账户。核对 wrangler.jsonc 中的 name，避免与已有项目重名。运行 npm run deploy，将 out 目录发布为 Workers 静态资源。也可以将 out 目录内容打包到 ZIP 根目录，上传至 Cloudflare Pages 的 Direct Upload。请只上传构建文件。发布后题目和解答均可公开读取，不要加入私密信息。
 
@@ -32,6 +34,6 @@ app/bank.json 为 178 张练习卡。N 系列 89 张，Q 系列 26 张主卡与 
 
 ## Git 自动部署（Cloudflare Workers Builds）
 
-在 Cloudflare 中认领并选择 bytey，进入 Settings → Builds，连接 GitHub 私有仓库，仅授权目标仓库。生产分支选 main，项目目录选仓库根目录。构建命令为 npm run build，部署命令为 npx wrangler deploy。使用 Node.js 24。只需在 Cloudflare 上完成一次绑定，无需向仓库写入 API Token。可关闭非生产分支构建。
+Cloudflare Workers Builds 已连接 `jerikchan/bytey`。只有推送到 `main` 的提交会触发生产部署。Cloudflare 在仓库根目录使用 Node.js 24 执行 `npm run build`，校验通过后执行 `npx wrangler deploy`。部署由 Cloudflare 管理，无需 GitHub Actions 或在仓库中保存 Cloudflare 密钥。
 
 每次推送到生产分支会启动静态导出、生成离线缓存并校验题库、图标和离线文件。任何一步失败都会阻止本次发布。在 Builds 查看提交 SHA 和发布日志。题库源文件为 app/bank.json，Library 中的 Markdown 不会直接触发构建。
