@@ -1,0 +1,15 @@
+node_modules
+.next
+.wrangler
+out
+.env*
+*.tsbuildinfo
+ByteTrail.html
+ByteTrail*.zip
+next-env.d.ts
+.dev.vars*
+*.log
+.DS_Store
+
+Bytey.html
+Bytey*.zip
