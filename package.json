@@ -1,0 +1,38 @@
+{
+  "name": "bytey",
+  "version": "1.0.0",
+  "description": "Bytey 小字节 — A little smarter, byte by byte.",
+  "scripts": {
+    "test": "node tests/check.mjs",
+    "dev": "next dev",
+    "build": "next build --webpack && node make-sw.mjs",
+    "deploy": "npm run build && wrangler deploy",
+    "offline": "npm run build && node offline.mjs",
+    "postbuild": "node tests/verify-build.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource/nunito": "^5.3.1",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
+  },
+  "private": true
+}
