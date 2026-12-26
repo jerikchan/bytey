@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { local } from "./local.ts";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 const bundle = async (contents) =>
@@ -8,12 +8,16 @@ const bundle = async (contents) =>
     await build({
       stdin: { contents, resolveDir: process.cwd() },
       bundle: true,
+      external: ["node:*"],
+      platform: "neutral",
+      mainFields: ["module", "main"],
+      conditions: ["workerd", "worker", "browser"],
       write: false,
       format: "esm",
       target: "es2022",
     })
   ).outputFiles[0];
-const shared = await bundle("export * from './shared/speaking'");
+const shared = await bundle("export * from './packages/contracts/speaking'");
 const { align, stats } = await import(
   "data:text/javascript;base64," +
     Buffer.from(shared.contents).toString("base64")
@@ -43,7 +47,7 @@ const answer = {
   vocabulary: ["layout"],
 };
 const script = (
-  await bundle(`import worker from "./server/index";
+  await bundle(`import worker from "./apps/api/index";
 const AI={async run(model,x){
  if(model.includes("whisper")) {
   if(!x.audio.startsWith("UklG")||x.language!=="en")throw Error("bad wav");
@@ -54,59 +58,32 @@ const AI={async run(model,x){
 export default {fetch:(r,env,ctx)=>worker.fetch(r,{...env,AI},ctx)}`)
 ).text;
 const useBrowser = process.env.VOICE_BROWSER === "1";
-const mf = new Miniflare(
-  convertV4MiniflareOptions({
-    modules: true,
-    script,
-    compatibilityDate: "2026-06-19",
-    d1Databases: ["DB"],
-    ...(useBrowser
-      ? {
-          assets: {
-            directory: "out",
-            run_worker_first: ["/api/*"],
-            routerConfig: { has_user_worker: true },
-          },
-        }
-      : {}),
-  }),
-);
-const db = await mf.getD1Database("DB"),
-  base = (await mf.ready).origin;
-const p = {
-  unit: 0,
-  done: [],
-  saved: [],
-  claimed: [],
-  wrong: [],
-  days: {},
-  goal: 50,
-};
-const key = () =>
-  "BY2-" +
-  crypto.randomUUID().replaceAll("-", "") +
-  crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+const { mf, db, base } = await local(script);
 const post = async (path, data, cookie = "") =>
   fetch(base + "/api/" + path, {
     method: "POST",
     headers: {
-      "x-bytey": "2",
+      "x-bytey": "3",
+      origin: base,
       "content-type": Buffer.isBuffer(data) ? "audio/wav" : "application/json",
       cookie,
     },
     body: Buffer.isBuffer(data) ? data : JSON.stringify(data),
   });
 async function account() {
-  const k = key();
-  const r = await post("auth/login", {
-    key: k,
-    create: { name: "Voice test", p },
+  const email = crypto.randomUUID() + "@example.com",
+    password = crypto.randomUUID();
+  const r = await post("auth/sign-up/email", {
+    email,
+    password,
+    name: "Voice QA",
   });
   assert.equal(r.status, 200);
   return {
     cookie: r.headers.get("set-cookie").split(";")[0],
-    member: (await r.json()).id,
-    key: k,
+    member: (await r.json()).user.id,
+    email,
+    password,
   };
 }
 function sample(seconds) {
@@ -128,19 +105,6 @@ function sample(seconds) {
   return b;
 }
 try {
-  for (const f of ["0001_initial", "0002_oauth", "0003_speaking"]) {
-    const sql = readFileSync("migrations/" + f + ".sql", "utf8")
-      .split(";")
-      .filter((x) => x.trim());
-    await db.batch(sql.map((x) => db.prepare(x)));
-  }
-  const q = JSON.parse(readFileSync("app/bank.json", "utf8")).find(
-    (q) => q.id === "E01",
-  );
-  await db
-    .prepare("INSERT INTO questions VALUES(?,1,0,?,'seed',0)")
-    .bind(q.id, JSON.stringify(q))
-    .run();
   const a = await account(),
     b = await account();
   const query = "member=" + a.member + "&qid=E01&version=1&mode=interview";
@@ -197,7 +161,9 @@ try {
   if (useBrowser) {
     const user = await account();
     const browser = await chromium.launch({
-      executablePath: process.env.CHROME_BIN,
+      executablePath:
+        process.env.CHROME_BIN ||
+        (await (await import("@sparticuz/chromium")).default.executablePath()),
       args: [
         "--no-sandbox",
         "--use-fake-device-for-media-stream",
@@ -236,6 +202,7 @@ try {
       await enter();
       await page.context().setOffline(true);
       await record("开始录音");
+      await page.context().setOffline(false);
       await page.reload();
       await enter();
       await page.locator("audio").waitFor();
@@ -244,11 +211,14 @@ try {
       await click("退出练习");
       await click("学习路径");
       await page.locator(".sync-strip").click();
-      await click("已有密钥");
-      await page.locator("input[type=password]").fill(user.key);
+      await click("邮箱登录");
+      await page.locator("input[type=email]").fill(user.email);
+      await page.locator("input[type=password]").fill(user.password);
       await click("登录");
-      await page.locator(".sync-box").getByText("已同步").waitFor();
-      await click("完成");
+      await page
+        .locator(".sync-strip")
+        .getByText(/已同步/)
+        .waitFor();
       await enter();
       await record("开始录音");
       await click("提交转写");

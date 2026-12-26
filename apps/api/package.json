@@ -1,0 +1,9 @@
+{
+  "name": "@bytey/api",
+  "private": true,
+  "type": "module",
+  "version": "3.0.0",
+  "scripts": {
+    "build": "esbuild index.ts --platform=neutral --conditions=workerd,worker,browser --main-fields=module,main --bundle --minify --format=esm --external:node:* --outfile=dist/worker.mjs"
+  }
+}

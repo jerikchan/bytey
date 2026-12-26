@@ -1,0 +1,7 @@
+{
+  "name": "@bytey/database",
+  "private": true,
+  "type": "module",
+  "version": "3.0.0",
+  "scripts": {}
+}

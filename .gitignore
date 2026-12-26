@@ -13,3 +13,9 @@ next-env.d.ts
 
 Bytey.html
 Bytey*.zip
+
+.turbo
+dist
+.dev.vars
+*.sqlite*
+.ai-work/
