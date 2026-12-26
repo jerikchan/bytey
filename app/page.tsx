@@ -1,4 +1,6 @@
 "use client";
+import { Account, Insights, useStudy } from "./cloud";
+import { versions } from "./course";
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
@@ -7,6 +9,7 @@ import {
   ChevronRight,
   Star,
   CodeXml,
+  Cloud,
   Trophy,
   House,
   Layers,
@@ -37,17 +40,14 @@ import {
   units,
   priority,
   phrases,
-  init,
-  Progress,
   streak,
   date,
-  toggle,
   sources,
 } from "./course";
 const nav = ["学习路径", "全部题库", "错题复习", "英语口语", "学习成就"];
 const icons = [House, Layers, RotateCcw, Mic, Trophy];
 const nodeIcons = [Star, BookOpen, CodeXml, Dumbbell, Trophy];
-const storeKey = "bytey-1";
+
 const panda = "/panda.webp";
 function play(s: string) {
   if (!window.speechSynthesis) {
@@ -124,7 +124,13 @@ function Quiz({
 }: {
   game: Game;
   exit: () => void;
-  mark: (i: string, ok: boolean, oral: boolean) => void;
+  mark: (
+    i: string,
+    ok: boolean,
+    oral: boolean,
+    choice: number,
+    ms: number,
+  ) => void;
   save: (i: string) => void;
   saved: string[];
 }) {
@@ -137,6 +143,9 @@ function Quiz({
   const [opts, setOpts] = useState(() =>
     shuffled(cards[game.ids[0]].options || []),
   );
+  const began = useRef(Date.now());
+  const elapsed = () =>
+    Math.max(0, Math.min(86400000, Date.now() - began.current));
   const fb = useRef<HTMLDivElement>(null);
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
   const id = round[at],
@@ -144,7 +153,8 @@ function Quiz({
     oral = game.oral || !q?.options;
   function next(ok: boolean) {
     window.speechSynthesis?.cancel();
-    if (oral) mark(id, ok, true);
+    if (oral) mark(id, ok, true, -1, elapsed());
+    began.current = Date.now();
     if (!ok) miss((prev) => [...prev, id]);
     setAt(at + 1);
     reveal(false);
@@ -154,7 +164,7 @@ function Quiz({
     window.scrollTo(0, 0);
   }
   function show() {
-    if (!oral) mark(id, correct, false);
+    if (!oral) mark(id, correct, false, q.options!.indexOf(choice), elapsed());
     reveal(true);
     setTimeout(
       () => fb.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
@@ -176,6 +186,7 @@ function Quiz({
           <button
             className="cta"
             onClick={() => {
+              began.current = Date.now();
               setRound(errors);
               miss([]);
               setAt(0);
@@ -395,37 +406,20 @@ export default function Home() {
     };
   }, []);
 
-  const [p, setP] = useState<Progress>(init),
-    [ready, setReady] = useState(false),
-    [warn, setWarn] = useState(false),
-    [page, go] = useState(0),
+  const [page, go] = useState(0),
     [modal, pop] = useState(""),
     [game, setGame] = useState<Game | null>(null),
     [query, find] = useState(""),
     [filter, select] = useState("全部"),
     [shift, rotate] = useState(0);
   const [today, day] = useState("");
+  const cloud = useStudy(!!game);
+  const { p, record, warn, ready } = cloud;
   useEffect(() => {
-    try {
-      const v =
-        localStorage.getItem(storeKey) ?? localStorage.getItem("bytetrail-1");
-      if (v) setP({ ...init, ...JSON.parse(v) });
-    } catch {
-      setWarn(true);
-    }
     day(date());
-    setReady(true);
-    const id = setInterval(() => day(date()), 30000);
-    return () => clearInterval(id);
+    const t = setInterval(() => day(date()), 30000);
+    return () => clearInterval(t);
   }, []);
-  useEffect(() => {
-    if (ready)
-      try {
-        localStorage.setItem(storeKey, JSON.stringify(p));
-      } catch {
-        setWarn(true);
-      }
-  }, [ready, p]);
   const unit = units[p.unit],
     d = p.days[today] || { xp: 0, n: 0, voice: 0 },
     xp = Object.values(p.days).reduce((s, x) => s + x.xp, 0);
@@ -441,6 +435,7 @@ export default function Home() {
     window.scrollTo(0, 0);
   }
   function launch(ids: string[], name: string, oral = false) {
+    if (!ready) return;
     if (!ids.length) return;
     window.speechSynthesis?.cancel();
     setGame({ ids, name, oral });
@@ -452,31 +447,29 @@ export default function Home() {
     const left = l.ids.filter((i) => !p.done.includes(i));
     launch(left.length ? left : l.ids, l.title);
   }
-  function mark(id: string, ok: boolean, oral: boolean) {
-    let key = date();
-    day(key);
-    setP((old) => {
-      let t = old.days[key] || { xp: 0, n: 0, voice: 0 };
-      return {
-        ...old,
-        done: toggle(old.done, id, ok),
-        wrong: toggle(old.wrong, id, !ok),
-        days: {
-          ...old.days,
-          [key]: {
-            xp: t.xp + (ok ? 10 : 0),
-            n: t.n + 1,
-            voice: t.voice + (oral ? 1 : 0),
-          },
-        },
-      };
+  function mark(
+    id: string,
+    ok: boolean,
+    oral: boolean,
+    choice: number,
+    ms: number,
+  ) {
+    day(date());
+    record({
+      kind: "answer",
+      id,
+      ok,
+      oral,
+      choice,
+      ms,
+      version: versions[id] || 1,
     });
   }
   function save(id: string) {
-    setP((old) => ({ ...old, saved: toggle(old.saved, id) }));
+    record({ kind: "save", id, on: !p.saved.includes(id) });
   }
   function change(i: number) {
-    setP({ ...p, unit: i });
+    record({ kind: "unit", value: i });
     goto(0);
   }
   const matches = (
@@ -489,22 +482,24 @@ export default function Home() {
           : filter === "重点 20"
             ? priority
             : all
-  ).filter(
-    (i) =>
-      (filter === "全部" ||
-        filter === "收藏" ||
-        filter === "重点 20" ||
-        (filter === "已掌握" && p.done.includes(i)) ||
-        (filter === "单选" && cards[i].options) ||
-        (filter === "P0" && cards[i].p === "P0") ||
-        units
-          .find((u) => u.name === filter)
-          ?.lessons.some((l) => l.ids.includes(i))) &&
-      [i, cards[i].title, cards[i].en, cards[i].zh]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-  );
+  )
+    .filter((i) => !!cards[i])
+    .filter(
+      (i) =>
+        (filter === "全部" ||
+          filter === "收藏" ||
+          filter === "重点 20" ||
+          (filter === "已掌握" && p.done.includes(i)) ||
+          (filter === "单选" && cards[i].options) ||
+          (filter === "P0" && cards[i].p === "P0") ||
+          units
+            .find((u) => u.name === filter)
+            ?.lessons.some((l) => l.ids.includes(i))) &&
+        [i, cards[i].title, cards[i].en, cards[i].zh]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+    );
   const stats = (
     <div className="stats">
       <button onClick={() => goto(4)} aria-label="连续学习">
@@ -682,6 +677,16 @@ export default function Home() {
                 <Layers size={18} /> 单元目录
               </button>
             </div>
+            <button className="sync-strip" onClick={() => pop("学习设置")}>
+              <Cloud size={18} />
+              <span>
+                {cloud.user
+                  ? cloud.user.name + " · " + cloud.status
+                  : "游客练习 · 进度保存在本机"}
+              </span>
+              <b>{cloud.user ? "同步设置" : "启用云同步"}</b>
+              <ChevronRight size={16} />
+            </button>
             <section className="banner">
               <div className="hills">
                 <i />
@@ -822,6 +827,11 @@ export default function Home() {
                 <span>连续学习 {ready ? streak(p) : 0} 天</span>
               </div>
             </section>
+            <Insights
+              key={cloud.user?.id ?? "guest"}
+              cloud={cloud}
+              launch={launch}
+            />
             {widgets}
           </>
         ) : (
@@ -973,10 +983,11 @@ export default function Home() {
               <div className="aboutBytey">
                 <img src={panda} alt="Bytey，一只喜欢编程的小熊猫" />
                 <div>
-                  <h2>Bytey 小字节</h2>
+                  <h2>Bytey 小字节 · 2.0</h2>
                   <div lang="en">A little smarter, byte by byte.</div>
                 </div>
               </div>
+              <Account cloud={cloud} />
               {offline && (
                 <section className="installPanel">
                   <h3>{standalone ? "已在独立窗口运行" : "添加到主屏幕"}</h3>
@@ -1009,7 +1020,7 @@ export default function Home() {
                   <button
                     key={goal}
                     className={goal === p.goal ? "on" : ""}
-                    onClick={() => setP({ ...p, goal })}
+                    onClick={() => record({ kind: "goal", value: goal })}
                   >
                     {goal} XP
                   </button>
@@ -1017,7 +1028,7 @@ export default function Home() {
               </div>
               <p>
                 每答对或自评掌握一题得 10
-                XP。进度与收藏保存在当前浏览器，按设备本地时间打卡。
+                XP。游客进度仅保存在本机，启用同步后可跨设备练习。打卡按设备本地日期记录。
               </p>
               <button className="cta w-full mt-6" onClick={() => pop("")}>
                 完成
@@ -1032,11 +1043,7 @@ export default function Home() {
                 <button
                   className="cta w-full"
                   onClick={() => {
-                    setP({
-                      ...p,
-                      claimed: [...p.claimed, p.unit],
-                      days: { ...p.days, [date()]: { ...d, xp: d.xp + 20 } },
-                    });
+                    record({ kind: "bonus", value: p.unit });
                     pop("");
                   }}
                 >

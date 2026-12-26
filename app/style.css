@@ -1492,3 +1492,150 @@ body {
     height: 17px;
   }
 }
+.sync-strip,
+.cloud-head,
+.cloud-actions,
+.cloud-actions button,
+.ack,
+.history-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.sync-strip {
+  margin: 0 0 16px;
+  padding: 9px 13px;
+  border-radius: 14px;
+  width: 100%;
+  background: #eff8ff;
+  font-size: 13px;
+  color: #2475ab;
+}
+.sync-strip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sync-strip b {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.sync-box {
+  border: 2px solid #d7ecfa;
+  border-radius: 18px;
+  padding: 15px;
+  margin: 18px 0;
+  background: #f6fbff;
+  font-size: 15px;
+}
+.cloud-head {
+  overflow-wrap: anywhere;
+}
+.cloud-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  background: #def2ff;
+  color: #187bb6;
+  border-radius: 14px;
+}
+.sync-box small,
+.insights small {
+  display: block;
+  color: #5e788e;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sync-box form > label {
+  display: block;
+  margin: 14px 0 8px;
+}
+.sync-box form > .ack {
+  display: flex;
+  font-size: 13px;
+}
+.ack input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--dark);
+}
+.sync-box form input:not([type="checkbox"]),
+.sync-box code {
+  display: block;
+  border: 1px solid #c7dbe9;
+  border-radius: 12px;
+  background: white;
+  width: 100%;
+  padding: 11px;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.sync-box form input:not([type="checkbox"]) {
+  font-size: 16px;
+  user-select: text;
+}
+.sync-box p,
+.insights p {
+  font-size: 14px;
+  color: #577083;
+  margin: 10px 0;
+  line-height: 1.65;
+}
+.sync-box p[role="alert"] {
+  color: #b83942;
+}
+.cloud-actions {
+  margin: 14px 0 4px;
+}
+.cloud-actions button {
+  flex: 1;
+  justify-content: center;
+  min-height: 42px;
+  color: #1874a9;
+  background: white;
+  border: 1px solid #bdddf0;
+  box-shadow: 0 3px #bdddf0;
+  border-radius: 12px;
+  font-weight: 900;
+  font-size: 14px;
+}
+.cloud-actions .cloud-primary {
+  background: #168acd;
+  border-color: #168acd;
+  color: white;
+  box-shadow: 0 3px #11689b;
+}
+.cloud-actions button:disabled {
+  opacity: 0.5;
+}
+.sync-box .link,
+.insights .link {
+  margin-top: 10px;
+}
+.insights .row span {
+  color: #008963;
+}
+.history-line {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.history-line small {
+  flex-shrink: 0;
+}
+.insights .cta {
+  display: flex;
+  margin: 12px 0;
+}
+@media (max-width: 390px) {
+  .sync-strip {
+    font-size: 12px;
+    gap: 4px;
+    padding: 9px;
+  }
+}

@@ -47,3 +47,9 @@ for (const url of paths)
 console.log(
   "Verified " + bank.length + " questions and " + paths.length + " PWA assets.",
 );
+const admin = read("out/admin/index.html");
+assert(admin.includes("题库管理"));
+const assets = [...admin.matchAll(/(?:src|href)="(\/admin\/assets\/[^"]+)"/g)];
+assert(assets.length >= 2);
+for (const [, path] of assets) assert(fs.statSync("out" + path).size > 0);
+assert(paths.every((p) => !/^\/(api|admin)(\/|$)/.test(p)));

@@ -34,6 +34,7 @@ self.addEventListener("fetch", (event) => {
     r.headers.has("RSC")
   )
     return;
+  if (/^\/(api|admin)(\/|$)/.test(u.pathname)) return;
   const target = r.mode === "navigate" ? "/" : u.pathname;
   if (!urls.includes(target)) return;
   event.respondWith(

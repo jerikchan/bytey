@@ -175,3 +175,16 @@ export function streak(p: Progress) {
 export function toggle(a: string[], id: string, on = !a.includes(id)) {
   return [...a.filter((x) => x !== id), ...(on ? [id] : [])];
 }
+
+export const versions: Record<string, number> = {};
+export function installUpdates(entries: import("../shared/contracts").Entry[]) {
+  for (const { q, version, slot } of entries) {
+    if (version <= (versions[q.id] || 0)) continue;
+    if (!cards[q.id]) {
+      units[Math.floor(slot / 5)].lessons[slot % 5].ids.push(q.id);
+      all.push(q.id);
+    }
+    versions[q.id] = version;
+    cards[q.id] = q as Card;
+  }
+}

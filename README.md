@@ -6,25 +6,36 @@
 
 [打开 Bytey](https://bytey.jerikchan.workers.dev/) · [GitHub 仓库](https://github.com/jerikchan/bytey)
 
-当前域名首次打开时可读取同源旧版学习记录，不跨域同步。
+## Bytey 2.0
 
-基于 Next.js App Router、TypeScript、React、Tailwind CSS 的中英文面试训练。静态导出，无需后台。题目代码以纯文本呈现。界面与角色为原创设计。练习数据存放在本机 localStorage，不同浏览器或网址各自记录。英文朗读使用系统 SpeechSynthesis，是否联网由设备语音引擎决定。口述题由用户自评。
+学习端和[题库管理](https://bytey.jerikchan.workers.dev/admin/)共用一个 Cloudflare Worker。Next.js 静态导出负责学习端，React 和 Vite 构建后台。Hono 处理同源 API，oRPC 与 Zod 共享接口，TanStack Query 管理历史查询。Drizzle 和 D1 保存档案、会话、作答记录和版本化题库。每天 19:27 UTC 清理过期会话。
 
-## 运行
+- 游客练习保存在当前浏览器。要迁移旧进度，在原设备和原网址打开学习设置，点“启用云同步”。创建档案只复制一次已有进度，不会编造单次作答历史。登录已有账号时保留独立的游客进度。
+- 保存好 BY2 同步密钥，持有者可登录。服务器只存摘要，丢失密钥后没有邮件找回。会话有效期 30 天。在其他设备点“已有密钥”。在共享设备离开前请联网同步并退出。
+- 已登录用户的离线操作按账号暂存在 IndexedDB。重连或回到页面后按批重放，D1 按事件去重，按答题时的题目版本校验单选。口述题由用户自评。XP 用于个人练习，游客导入值和自评不适合作为竞赛排行依据。
+- 学习成就中可查看间隔复习和最近 30 次云端作答。答错后 10 分钟重练，连续答对按 1、3、7、14、30 天复习。
+- 首次管理员开通需在已登录设备打开后台。项目所有者在自己的 D1 控制台执行 `SELECT code FROM owner_setup WHERE id=1`，将结果填入后台，仅可使用一次。不要把授权码或密钥写入仓库、日志或工单。
 
-使用 Node 22.12+ 或 24，运行 npm ci 和 npm run dev。npm run build 会导出 out/。npm run offline 会额外生成可直接用浏览器打开的 Bytey.html。
+## 本地开发
 
-## 手动部署（可选）
+推荐 Node 24。以下命令只操作本地 D1。开发学习界面也可以运行 `npm run dev`，完整测试需要 Wrangler 同时提供 API 和前端。
 
-使用 npx wrangler login 登录自己的 Cloudflare 账户。核对 wrangler.jsonc 中的 name，避免与已有项目重名。运行 npm run deploy，将 out 目录发布为 Workers 静态资源。也可以将 out 目录内容打包到 ZIP 根目录，上传至 Cloudflare Pages 的 Direct Upload。请只上传构建文件。发布后题目和解答均可公开读取，不要加入私密信息。
+```sh
+npm ci
+npm run typecheck
+npm run test:cloud
+npm run build
+npx wrangler d1 execute bytey-production --local --file=migrations/0001_initial.sql
+node scripts/seed.mjs > .wrangler/seed.sql
+npx wrangler d1 execute bytey-production --local --file=.wrangler/seed.sql
+npx wrangler dev --local --ip 127.0.0.1 --port 4420
+```
+
+另开终端运行 `npx playwright install chromium`、`npm test`、`node tests/pwa.mjs`、`node tests/sync.mjs`。同步测试只连接本机，会创建本地测试档案。仅在独立测试库可用环境变量 `LOCAL_OWNER` 传入本地一次性授权码，验证发布和前台读取。
 
 ## 数据
 
-app/bank.json 为 178 张练习卡。N 系列 89 张，Q 系列 26 张主卡与 38 张变体，T 系列 12 道对话衍生模拟题，E 系列 13 张英文提示卡。题目依据个人整理的面试题库第 14 版整理，已剔除个人经历和内部流程。A 项为公开候选人所述主题，B 为公开题库题意，C 为改编，D 为模拟。选择项均是练习设计，正确项存放在 options 第一项，展示时打乱。Q 系列按改编与练习处理。题目不代表任何公司确认的逐字原题。app/course.ts 管理单元与关卡以及重点 20 题。加入新题后在关卡中分配一次。
-
-## 冒烟测试
-
-运行 npm run build，另开终端在项目目录运行 python3 -m http.server 4420 --directory out，再执行 npx playwright install chromium 和 npm test。可通过 TEST_URL 指定测试站点，通过 CHROME_BIN 指定已有 Chromium 可执行文件。覆盖桌面、手机、错题、收藏、口语自评、刷新与单元切换。
+app/bank.json 为 178 张练习卡。N 系列 89 张，Q 系列 26 张主卡与 38 张变体，T 系列 12 道对话衍生模拟题，E 系列 13 张英文提示卡。题目依据个人整理的面试题库第 14 版整理，已剔除个人经历和内部流程。A 项为公开候选人所述主题，B 为公开题库题意，C 为改编，D 为模拟。选择项均是练习设计，正确项存放在 options 第一项，展示时打乱。Q 系列按改编与练习处理。题目不代表任何公司确认的逐字原题。app/course.ts 管理单元与关卡以及重点 20 题。新增题目或修改判分请在后台发布。每次发布都保留旧版本，学习端联网重开时获取变更。题干、解析与来源对所有人公开，请勿加入个人资料或内部文件。静态基线与 D1 的第一版需保持一致。
 
 ## 主屏幕应用与离线练习
 
@@ -36,4 +47,4 @@ app/bank.json 为 178 张练习卡。N 系列 89 张，Q 系列 26 张主卡与 
 
 Cloudflare Workers Builds 已连接 `jerikchan/bytey`。只有推送到 `main` 的提交会触发生产部署。Cloudflare 在仓库根目录使用 Node.js 24 执行 `npm run build`，校验通过后执行 `npx wrangler deploy`。部署由 Cloudflare 管理，无需 GitHub Actions 或在仓库中保存 Cloudflare 密钥。
 
-每次推送到生产分支会启动静态导出、生成离线缓存并校验题库、图标和离线文件。任何一步失败都会阻止本次发布。在 Builds 查看提交 SHA 和发布日志。题库源文件为 app/bank.json，Library 中的 Markdown 不会直接触发构建。
+构建校验离线资源、题库和后台文件。生产 D1 已初始化，常规部署不会重置数据。新增数据库迁移须先在本地验证，确认目标库和恢复方案后单独执行。其他账户部署时请创建独立 D1 并替换 wrangler.jsonc 中的库名、ID 和 Worker 名称。Library 中的 Markdown 不会自动写入生产题库。
