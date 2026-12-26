@@ -195,6 +195,7 @@ try {
     const enter = async () => {
       await click("英语口语");
       await page.locator(".item button").first().click();
+      await page.locator(".mic-pad:enabled").waitFor();
     };
     try {
       await page.goto(base);

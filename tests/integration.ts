@@ -71,6 +71,63 @@ try {
   };
   const snapshot = await bank("export");
   assert.equal(snapshot.items.length, 178);
+  const get = async (path: string) => {
+    const res = await send(path);
+    assert.equal(res.status, 200, path);
+    return res.json() as Promise<any>;
+  };
+  const manifest = await get("study/manifest");
+  assert.equal(manifest.revision, 1);
+  assert.equal(Object.keys(manifest.epochs).length, 178);
+  assert.deepEqual(manifest.units, snapshot.units);
+  assert(!("items" in manifest));
+  const index = await get("study/index?release=1");
+  assert.equal(index.items.length, 178);
+  assert(!("answer" in index.items[0]) && !("options" in index.items[0]));
+  assert.equal(index.items.find((x) => x.id === "N01").single, true);
+  const detail = await get("study/questions?release=1&ids=N01,N02");
+  assert.deepEqual(
+    detail.items,
+    snapshot.items.filter((e) => ["N01", "N02"].includes(e.q.id)),
+  );
+  assert.equal(
+    (await send("study/questions?release=1&ids=N01,N01")).status,
+    400,
+  );
+  assert.equal(
+    (await send("study/questions?release=1&ids=N01,Z99")).status,
+    404,
+  );
+  assert.equal((await send("study/index?release=9999")).status, 404);
+  assert.equal(
+    (
+      await send(
+        "study/questions?release=1&ids=" +
+          Array.from({ length: 41 }, (_, i) => "Q" + i).join(","),
+      )
+    ).status,
+    400,
+  );
+  const libraryResponse = await get("library?release=1");
+  assert(
+    Buffer.byteLength(JSON.stringify(manifest)) <
+      Buffer.byteLength(JSON.stringify(libraryResponse)) / 10,
+  );
+  const manifestResponse = await send("study/manifest");
+  assert.equal(
+    (
+      await fetch(base + "/api/study/manifest", {
+        headers: { "if-none-match": manifestResponse.headers.get("etag")! },
+      })
+    ).status,
+    304,
+  );
+  console.log("study read models: manifest, index, bounded details", {
+    manifest: Buffer.byteLength(JSON.stringify(manifest)),
+    library: Buffer.byteLength(JSON.stringify(libraryResponse)),
+    index: Buffer.byteLength(JSON.stringify(index)),
+    twoQuestions: Buffer.byteLength(JSON.stringify(detail)),
+  });
   const q = await bank("export?id=N59");
   assert.ok(q.referencedBy.includes("N58"));
   const { createORPCClient } = await import("@orpc/client");
@@ -128,6 +185,14 @@ try {
   await bank("publish", receipt);
   await bank("publish", receipt, token, 409);
   assert.equal((await bank("export?id=N02")).epoch, 2);
+  assert.deepEqual(await get("study/questions?release=1&ids=N01,N02"), detail);
+  const updated = await get("study/manifest");
+  assert.equal(updated.revision, 2);
+  assert.equal(updated.epochs.N02, 2);
+  assert.equal(
+    (await get("study/questions?release=2&ids=N02")).items[0].q.options[0],
+    "Blue",
+  );
   assert.equal((await bank("export?id=N01")).epoch, 1);
   const changed = await rpc.sync({ member: id, events: [] });
   assert.deepEqual(changed.p.done, ["N01"]);

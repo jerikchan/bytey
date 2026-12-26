@@ -1,24 +1,20 @@
 import { createRoot } from "react-dom/client";
-import { Suspense } from "react";
 import {
   createRootRoute,
   createRoute,
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { QueryClientProvider, useSuspenseQuery } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
-  catalogOptions,
-  libraryOptions,
   queryClient,
-  identity,
+  manifestOptions,
+  sessionOptions,
 } from "../../packages/query/client";
-import { install } from "./course";
 import Home from "./page";
 import "@fontsource/nunito/latin-800.css";
 import "@fontsource/nunito/latin-900.css";
 import "./style.css";
-import { HomeSkeleton } from "./home-skeleton";
 
 const root = createRootRoute();
 const route = createRoute({
@@ -30,45 +26,14 @@ const route = createRoute({
       Math.min(4, Number.isInteger(Number(s.tab)) ? Number(s.tab) : 0),
     ),
   }),
-  loader: async () => {
-    const session = queryClient.ensureQueryData({
-      queryKey: ["session"],
-      queryFn: identity,
-      networkMode: "always",
-    });
-    const [rev] = await Promise.all([
-      queryClient.fetchQuery(catalogOptions),
-      session,
-    ]);
-    await queryClient.ensureQueryData(libraryOptions(rev));
-    return rev;
-  },
-  component: StudyPage,
+  component: Home,
 });
-function StudyPage() {
-  const rev = route.useLoaderData();
-  const { data } = useSuspenseQuery(libraryOptions(rev));
-  install(data);
-  return <Home />;
-}
-const router = createRouter({
-  routeTree: root.addChildren([route]),
-  defaultPendingComponent: HomeSkeleton,
-  defaultPendingMs: 0,
-  defaultErrorComponent: () => (
-    <main className="finish">
-      <h1>暂时无法连接题库</h1>
-      <p>请检查网络后重新加载。</p>
-      <button className="cta" onClick={() => location.reload()}>
-        重试
-      </button>
-    </main>
-  ),
-});
+const router = createRouter({ routeTree: root.addChildren([route]) });
+// Start independent requests in parallel, never await either before mounting.
+void queryClient.prefetchQuery(manifestOptions);
+void queryClient.prefetchQuery(sessionOptions);
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
-    <Suspense fallback={<HomeSkeleton />}>
-      <RouterProvider router={router} />
-    </Suspense>
+    <RouterProvider router={router} />
   </QueryClientProvider>,
 );

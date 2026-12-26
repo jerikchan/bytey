@@ -17,8 +17,15 @@ import {
 import { apply, type Change, type Study } from "../../packages/contracts/study";
 import { auth, type Env, type App } from "../../packages/auth/index";
 import { plan, statements } from "../../packages/contracts/bank";
+import { studyQuestionBatchSize } from "../../packages/contracts/study-read";
 import { reconcile } from "../../packages/contracts/study";
-import { latest, library } from "./library";
+import {
+  latest,
+  library,
+  studyManifest,
+  studyIndex,
+  studyQuestions,
+} from "./library";
 const app = new Hono<App>();
 app.onError((err, c) => {
   console.error("api", err.name);
@@ -71,6 +78,42 @@ app.get("/api/library", async (c) => {
   c.header("ETag", etag);
   if (c.req.header("if-none-match") === etag) return c.body(null, 304);
   return c.json(await library(c.env.DB, rev));
+});
+// Public read endpoints are deliberately before auth/session middleware.
+app.get("/api/study/manifest", async (c) => {
+  const rev = await latest(c.env.DB);
+  if (!rev) return c.json({ error: "题库初始化中" }, 503);
+  const etag = '"study-manifest-' + rev + '"';
+  c.header("Cache-Control", "public, no-cache");
+  c.header("ETag", etag);
+  if (c.req.header("if-none-match") === etag) return c.body(null, 304);
+  return c.json(await studyManifest(c.env.DB, rev));
+});
+app.get("/api/study/index", async (c) => {
+  const rev = Number(c.req.query("release"));
+  if (!Number.isSafeInteger(rev) || rev < 1)
+    return c.json({ error: "未知题库版本" }, 404);
+  const index = await studyIndex(c.env.DB, rev);
+  if (!index.items.length) return c.json({ error: "未知题库版本" }, 404);
+  c.header("Cache-Control", "public, max-age=86400, immutable");
+  return c.json(index);
+});
+app.get("/api/study/questions", async (c) => {
+  const rev = Number(c.req.query("release"));
+  if (!Number.isSafeInteger(rev) || rev < 1)
+    return c.json({ error: "未知题库版本" }, 404);
+  const ids = (c.req.query("ids") || "").split(",");
+  if (
+    ids.length > studyQuestionBatchSize ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => !/^[A-Z][A-Z0-9-]{1,23}$/.test(id))
+  )
+    return c.json({ error: "题号无效或超出批量限制" }, 400);
+  const result = await studyQuestions(c.env.DB, rev, ids);
+  if (result.items.length !== ids.length)
+    return c.json({ error: "该版本的题目不存在" }, 404);
+  c.header("Cache-Control", "public, max-age=86400, immutable");
+  return c.json(result);
 });
 app.use("/api/*", (c, next) =>
   bodyLimit({

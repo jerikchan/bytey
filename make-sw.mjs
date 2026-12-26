@@ -9,6 +9,17 @@ const urls = [
     .filter((f) => /\.(js|css|woff2?|png|webp|webmanifest)$/.test(f))
     .map((f) => "/" + f),
 ];
+const html = fs.readFileSync("out/index.html", "utf8");
+const entryAssets = new Set(
+  [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]),
+);
+const precache = urls.filter(
+  (u) =>
+    u === "/" ||
+    !u.startsWith("/assets/") ||
+    entryAssets.has(u) ||
+    u.endsWith(".woff2"),
+);
 const hash = createHash("sha256");
 for (const url of urls)
   hash
@@ -22,6 +33,8 @@ fs.writeFileSync(
     JSON.stringify(key) +
     ",urls=" +
     JSON.stringify(urls) +
+    ",precache=" +
+    JSON.stringify(precache) +
     ";\n" +
     worker,
 );

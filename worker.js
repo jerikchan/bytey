@@ -3,7 +3,11 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const c = await caches.open(nameKey);
-      await c.addAll(urls.map((u) => new Request(u, { cache: "reload" })));
+      await c.addAll(
+        precache.map(
+          (u) => new Request(u, { cache: u === "/" ? "reload" : "default" }),
+        ),
+      );
       await self.skipWaiting();
     })(),
   );
@@ -40,7 +44,11 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       const c = await caches.open(nameKey);
-      return (await c.match(target)) || fetch(r);
+      const cached = await c.match(target);
+      if (cached) return cached;
+      const response = await fetch(r);
+      if (response.ok) await c.put(target, response.clone()).catch(() => {});
+      return response;
     })(),
   );
 });

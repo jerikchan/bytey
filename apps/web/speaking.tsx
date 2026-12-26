@@ -27,7 +27,8 @@ import {
   eraseClip,
   type Clip,
 } from "./recorder";
-import { cards, versions } from "./course";
+import type { Card } from "./course";
+import { VoiceTabs } from "./voice-tabs";
 import { request } from "../../packages/query/client";
 type Listen = (s: string, speed?: number) => void;
 const time = (ms: number) =>
@@ -180,33 +181,10 @@ function Result({
     </div>
   );
 }
-export function VoiceTabs({
-  mode,
-  choose,
-  disabled,
-}: {
-  mode: Mode;
-  choose: (m: Mode) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="voice-tabs">
-      {(["interview", "repeat"] as Mode[]).map((m) => (
-        <button
-          key={m}
-          disabled={disabled}
-          aria-pressed={m === mode}
-          onClick={() => choose(m)}
-        >
-          {m === "interview" ? <Mic size={17} /> : <AudioLines size={17} />}
-          {m === "interview" ? "面试回答" : "听句跟读"}
-        </button>
-      ))}
-    </div>
-  );
-}
 type Props = {
   qid: string;
+  q: Card;
+  version: number;
   member?: string;
   listen: Listen;
   initial: Mode;
@@ -230,10 +208,16 @@ export function Speaking(props: Props) {
     </section>
   );
 }
-function Studio({ qid, member, listen, mode, onBusy }: Props & { mode: Mode }) {
-  const q = cards[qid],
-    version = versions[qid] || 1,
-    owner = member || "guest";
+function Studio({
+  qid,
+  q,
+  version,
+  member,
+  listen,
+  mode,
+  onBusy,
+}: Props & { mode: Mode }) {
+  const owner = member || "guest";
   const key = [owner, qid, version, mode].join(":");
   const [clip, save] = useState<Clip>(),
     [url, setUrl] = useState(""),

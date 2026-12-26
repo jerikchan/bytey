@@ -1,16 +1,16 @@
 import { useState, useRef, useEffect } from "react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Cloud, KeyRound, RefreshCw, ArrowRight, History } from "lucide-react";
-import { eraseUserClips } from "./recorder";
-import { cards, init, epochs, units, date, revision } from "./course";
+import { init, date } from "./course";
+import type { StudyManifest } from "../../packages/contracts/study-read";
 import {
   api,
   rpc,
   queryClient,
-  identity,
+  sessionOptions,
   request,
   catalogOptions,
-  libraryOptions,
+  studyIndexOptions,
 } from "../../packages/query/client";
 import {
   apply,
@@ -20,40 +20,46 @@ import {
   type Action,
 } from "../../packages/contracts/study";
 const guestKey = "bytey-3-guest";
-function guest(): Study {
+function guest(manifest: StudyManifest): Study {
   try {
     return reconcile(
       { ...init, ...JSON.parse(localStorage.getItem(guestKey) || "{}") },
-      epochs,
-      units.length,
+      manifest.epochs,
+      manifest.units.length,
     );
   } catch {
     return init;
   }
 }
-export function useStudy(inQuiz: boolean) {
-  const { data: user } = useSuspenseQuery({
-    queryKey: ["session"],
-    queryFn: identity,
-    refetchOnWindowFocus: false,
-    staleTime: Infinity,
-  });
-  const { data: initial } = useSuspenseQuery({
+export function useStudy(manifest: StudyManifest | undefined, inQuiz: boolean) {
+  const session = useQuery(sessionOptions);
+  const user = session.data;
+  const revision = manifest?.revision;
+  const study = useQuery({
     queryKey: ["study", user?.id ?? "guest", revision],
     queryFn: async () =>
-      user ? (await rpc.sync({ member: user.id, events: [] })).p : guest(),
+      user
+        ? (await rpc.sync({ member: user.id, events: [] })).p
+        : guest(manifest!),
+    enabled: session.isSuccess && !!manifest,
     networkMode: "always",
     staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
-  const [p, set] = useState(initial),
+  const ready = session.isSuccess && study.isSuccess;
+  const [local, set] = useState<Study>(),
     [warn, warning] = useState(false),
     [notice, inform] = useState(""),
     [busy, working] = useState(false);
+  const p: Study = local ?? study.data ?? init;
+  const progressError = session.isError || study.isError;
+  const retryProgress = () =>
+    session.isError ? session.refetch() : study.refetch();
   const pending = useRef<Change[]>([]),
     lock = useRef(false);
   const { mutateAsync } = useMutation(api.sync.mutationOptions({ retry: 1 }));
   async function sync() {
-    if (!user || lock.current) return;
+    if (!ready || !user || lock.current) return;
     lock.current = true;
     working(true);
     try {
@@ -71,17 +77,22 @@ export function useStudy(inQuiz: boolean) {
       lock.current = false;
     }
   }
+  const wasInQuiz = useRef(false);
+  const currentGame = useRef(inQuiz);
+  currentGame.current = inQuiz;
   useEffect(() => {
+    let cancelled = false;
     const refresh = async () => {
-      if (document.hidden || inQuiz || pending.current.length) return;
+      if (!revision || document.hidden || inQuiz || pending.current.length)
+        return;
       try {
         const rev = await queryClient.fetchQuery(catalogOptions);
         if (rev !== revision) {
-          await queryClient.prefetchQuery(libraryOptions(rev));
           if (
+            !cancelled &&
             !pending.current.length &&
             document.visibilityState === "visible" &&
-            document.querySelector(".quiz") === null
+            !currentGame.current
           )
             location.reload();
         }
@@ -96,16 +107,20 @@ export function useStudy(inQuiz: boolean) {
       }
     };
     const timer = setInterval(refresh, 60000);
-    if (!inQuiz) void refresh();
+    // No duplicate catalog request on initial mount. Poll/visibility/quiz exit.
+    if (wasInQuiz.current && !inQuiz) void refresh();
+    wasInQuiz.current = inQuiz;
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("beforeunload", leave);
     return () => {
+      cancelled = true;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("beforeunload", leave);
     };
-  }, [inQuiz]);
+  }, [inQuiz, revision]);
   function record(action: Action) {
+    if (!ready || !manifest) return;
     const event: Change = {
       ...action,
       at: Date.now(),
@@ -115,7 +130,7 @@ export function useStudy(inQuiz: boolean) {
     const local = apply(
       p,
       event,
-      action.kind === "answer" ? epochs[action.id] : 1,
+      action.kind === "answer" ? manifest.epochs[action.id] : 1,
     );
     set(local);
     if (!user) {
@@ -132,7 +147,10 @@ export function useStudy(inQuiz: boolean) {
   async function logout() {
     if (pending.current.length) throw Error("请先同步未保存的作答");
     await request("auth/sign-out", {});
-    if (user) await eraseUserClips(user.id).catch(() => {});
+    if (user)
+      await import("./recorder")
+        .then((m) => m.eraseUserClips(user.id))
+        .catch(() => {});
     queryClient.clear();
     location.replace("/");
   }
@@ -143,14 +161,16 @@ export function useStudy(inQuiz: boolean) {
     user,
     busy,
     notice,
-    ready: true,
+    ready,
+    progressError,
+    retryProgress,
     status: busy ? "同步中…" : notice ? "待同步" : "已同步",
     sync,
     logout,
     dismiss: () => inform(""),
   };
 }
-type Cloud = ReturnType<typeof useStudy>;
+export type Cloud = ReturnType<typeof useStudy>;
 export function Account({ cloud: c }: { cloud: Cloud }) {
   const [mode, view] = useState(""),
     [msg, note] = useState(""),
@@ -166,6 +186,21 @@ export function Account({ cloud: c }: { cloud: Cloud }) {
       wait(false);
     }
   }
+  if (!c.ready)
+    return (
+      <div className="sync-box" role="status">
+        {c.progressError ? (
+          <>
+            <p>暂时无法读取学习进度。</p>
+            <button className="link" onClick={c.retryProgress}>
+              重试
+            </button>
+          </>
+        ) : (
+          "正在读取账号与学习进度…"
+        )}
+      </div>
+    );
   return (
     <div className="sync-box">
       <div className="cloud-head">
@@ -249,12 +284,16 @@ export function Account({ cloud: c }: { cloud: Cloud }) {
 export function Insights({
   cloud: c,
   launch,
+  revision,
 }: {
+  revision: number;
   cloud: Cloud;
   launch: (ids: string[], title: string) => void;
 }) {
   const [history, show] = useState<Change[]>([]),
     [hint, setHint] = useState("");
+  const { data } = useSuspenseQuery(studyIndexOptions(revision));
+  const cards = Object.fromEntries(data.items.map((q) => [q.id, q]));
   const list = Object.entries(c.p.review || {}).filter(([id]) => cards[id]);
   const due = list
     .filter(([, r]) => r.due <= Date.now())

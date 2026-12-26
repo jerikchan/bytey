@@ -15,7 +15,7 @@ try {
   const url = app.base + "/";
   const click = (s) =>
     p.getByRole("button", { name: s, exact: true }).first().click();
-  // Hold the revision request so the initial loading UI is observable.
+  // Hold the manifest so we can observe the real shell and local loading UI.
   for (const w of [1366, 390, 320]) {
     await p.setViewportSize({ width: w, height: 900 });
     let release;
@@ -26,12 +26,18 @@ try {
       await gate;
       await route.continue();
     };
-    await p.route("**/api/catalog", hold);
+    await p.route("**/api/study/manifest", hold);
     try {
       await p.goto(url, { waitUntil: "domcontentloaded" });
       const skeleton = p.getByTestId("home-skeleton");
       await skeleton.waitFor();
       assert.equal(await skeleton.getAttribute("aria-busy"), "true");
+      assert(
+        await p
+          .getByRole("button", { name: "全部题库", exact: true })
+          .first()
+          .isEnabled(),
+      );
       assert.equal(
         await p.getByRole("button", { name: "层叠与继承" }).count(),
         0,
@@ -43,8 +49,94 @@ try {
     }
     await p.getByRole("button", { name: "层叠与继承" }).waitFor();
     await p.getByTestId("home-skeleton").waitFor({ state: "detached" });
-    await p.unroute("**/api/catalog", hold);
+    await p.unroute("**/api/study/manifest", hold);
   }
+  // A slow session must not block the curriculum, and a slow phrase/detail
+  // request cannot hide the nav or curriculum. No full-bank request on boot.
+  let resumeSession, resumeQuestions;
+  const sessionGate = new Promise((r) => {
+    resumeSession = r;
+  });
+  const questionGate = new Promise((r) => {
+    resumeQuestions = r;
+  });
+  const observed = [];
+  const log = (req) => observed.push(new URL(req.url()).pathname);
+  p.on("request", log);
+  const slowSession = async (route) => {
+    await sessionGate;
+    await route.continue();
+  };
+  const slowQuestions = async (route) => {
+    await questionGate;
+    await route.continue();
+  };
+  await p.route("**/api/session", slowSession);
+  await p.route("**/api/study/questions?*", slowQuestions);
+  try {
+    await p.setViewportSize({ width: 1366, height: 900 });
+    await p.goto(url, { waitUntil: "domcontentloaded" });
+    const lesson = p.getByRole("button", { name: "层叠与继承" });
+    await lesson.waitFor();
+    assert(
+      await lesson.isDisabled(),
+      "do not write guest progress before identity",
+    );
+    assert(
+      await p
+        .getByRole("button", { name: "全部题库", exact: true })
+        .first()
+        .isEnabled(),
+    );
+    assert(!observed.includes("/api/library"));
+    assert(!observed.includes("/api/study/index"));
+    assert(
+      !observed.some((x) =>
+        /\/(quiz|speaking|recorder|question-list)-.*\.js$/.test(x),
+      ),
+      "lazy features not downloaded on home",
+    );
+    resumeSession();
+    await p.waitForFunction(
+      () => !document.querySelector('[aria-label="层叠与继承"]').disabled,
+    );
+    await lesson.click();
+    await p.getByTestId("quiz-skeleton").waitFor();
+    await p.getByRole("button", { name: "退出练习" }).click();
+    await lesson.waitFor();
+    assert(!observed.includes("/api/library"));
+  } finally {
+    resumeSession();
+    resumeQuestions();
+    await p.unroute("**/api/session", slowSession);
+    await p.unroute("**/api/study/questions?*", slowQuestions);
+    p.off("request", log);
+  }
+  console.log(
+    "local suspense: nav/path independent, identity guarded, questions lazy",
+  );
+  // A failing manifest should be retryable without unmounting the real shell.
+  let failManifest = true;
+  const failedManifest = async (route) =>
+    failManifest
+      ? route.fulfill({ status: 503, body: "offline" })
+      : route.continue();
+  await p.route("**/api/study/manifest", failedManifest);
+  await p.goto(url);
+  await p.locator("main.center").getByRole("alert").waitFor();
+  assert(
+    await p
+      .getByRole("button", { name: "全部题库", exact: true })
+      .first()
+      .isEnabled(),
+  );
+  failManifest = false;
+  await p
+    .locator("main.center")
+    .getByRole("button", { name: "重试", exact: true })
+    .click();
+  await p.getByRole("button", { name: "层叠与继承" }).waitFor();
+  await p.unroute("**/api/study/manifest", failedManifest);
   for (const w of [1366, 390, 320]) {
     await p.setViewportSize({ width: w, height: 900 });
     await p.goto(url);
@@ -87,6 +179,7 @@ try {
   await click("完成并返回");
   await click("英语口语");
   await p.locator(".item button").first().click();
+  await p.locator(".voice-panel .mic-pad").waitFor();
   await p.getByRole("button", { name: "退出练习" }).click();
 
   const state = await p.evaluate(() =>
@@ -104,7 +197,45 @@ try {
   await p.fill("[name=name]", "Test");
   await p.fill("[name=email]", crypto.randomUUID() + "@example.com");
   await p.fill("[name=password]", crypto.randomUUID());
-  await click("创建账号");
+  // Logged-in progress is also independent of the public curriculum.
+  let releaseSync, notifySync;
+  const syncStarted = new Promise((r) => {
+    notifySync = r;
+  });
+  const syncGate = new Promise((r) => {
+    releaseSync = r;
+  });
+  const signedInSync = async (route) => {
+    notifySync();
+    await syncGate;
+    await route.continue();
+  };
+  await p.route("**/api/rpc/sync", signedInSync);
+  try {
+    await click("创建账号");
+    await Promise.race([
+      syncStarted,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(Error("sync not requested")), 10000),
+      ),
+    ]);
+    await p.getByRole("button", { name: "层叠与继承" }).waitFor();
+    await p.waitForFunction(
+      () => document.querySelector('[aria-label="层叠与继承"]').disabled,
+    );
+    assert(
+      await p
+        .getByRole("button", { name: "全部题库", exact: true })
+        .first()
+        .isEnabled(),
+    );
+  } finally {
+    releaseSync();
+    await p.waitForFunction(
+      () => !document.querySelector('[aria-label="层叠与继承"]')?.disabled,
+    );
+    await p.unroute("**/api/rpc/sync", signedInSync);
+  }
   await click("层叠与继承");
   await p
     .locator(".option")
