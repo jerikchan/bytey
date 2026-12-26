@@ -1,0 +1,15 @@
+import type { Course } from "./bank";
+import type { Entry } from "./contracts";
+// Public study read models. Publishing and AI exports still use Library.
+export type StudyManifest = Course & {
+  revision: number;
+  epochs: Record<string, number>;
+};
+export type StudyQuestionSummary = Pick<
+  Entry["q"],
+  "id" | "title" | "en" | "zh" | "p"
+> & {
+  single: boolean;
+};
+export type StudyIndex = { revision: number; items: StudyQuestionSummary[] };
+export const studyQuestionBatchSize = 40;

@@ -1,0 +1,39 @@
+import { oc } from "@orpc/contract";
+import { z } from "zod";
+import { courseSchema } from "./bank";
+import { entrySchema, idSchema, cardSchema } from "./schemas";
+import { studyQuestionBatchSize } from "./study-read";
+const revision = z.int().positive();
+const release = z.object({ release: revision });
+const ids = z
+  .array(idSchema)
+  .min(1)
+  .max(studyQuestionBatchSize)
+  .refine((v) => new Set(v).size === v.length);
+export const publicContract = {
+  study: {
+    catalog: oc.route({ method: "GET" }).output(z.object({ revision })),
+    manifest: oc
+      .route({ method: "GET" })
+      .output(
+        courseSchema.extend({ revision, epochs: z.record(idSchema, revision) }),
+      ),
+    index: oc
+      .route({ method: "GET" })
+      .input(release)
+      .output(
+        z.object({
+          revision,
+          items: z.array(
+            cardSchema
+              .pick({ id: true, title: true, en: true, zh: true, p: true })
+              .extend({ single: z.boolean() }),
+          ),
+        }),
+      ),
+    questions: oc
+      .route({ method: "GET" })
+      .input(release.extend({ ids }))
+      .output(z.object({ revision, items: z.array(entrySchema) })),
+  },
+};

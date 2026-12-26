@@ -1,0 +1,9 @@
+{
+  "name": "@bytey/web",
+  "private": true,
+  "type": "module",
+  "version": "3.0.0",
+  "scripts": {
+    "build": "vite build"
+  }
+}

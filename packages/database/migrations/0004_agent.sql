@@ -1,0 +1,3 @@
+CREATE TABLE bank_tokens(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE, label TEXT NOT NULL,digest TEXT UNIQUE NOT NULL,scopes TEXT NOT NULL,expires INTEGER NOT NULL,revoked INTEGER);
+CREATE TABLE bank_previews(id TEXT PRIMARY KEY,base INTEGER NOT NULL,operation TEXT NOT NULL,opened_by TEXT NOT NULL,body TEXT NOT NULL,expires INTEGER NOT NULL);
+CREATE INDEX preview_expiry ON bank_previews(expires);
