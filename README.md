@@ -1,8 +1,8 @@
-# Bytey 小字节 · v3 验收版
+# Bytey 小字节 · v3
 
-[学习端](https://bytey-staging.jerikchan.workers.dev/) · [题库后台](https://bytey-staging.jerikchan.workers.dev/admin/) · [AI 操作指南](apps/web/public/bank-guide.md) · [OpenAPI](apps/web/public/openapi.json) · [Agent 工作流程](.agents/skills/bytey-bank/SKILL.md)
+[正式学习端](https://bytey.jerikchan.workers.dev/) · [验收学习端](https://bytey-staging.jerikchan.workers.dev/) · [验收题库后台](https://bytey-staging.jerikchan.workers.dev/admin/) · [AI 操作指南](apps/web/public/bank-guide.md) · [OpenAPI](apps/web/public/openapi.json) · [Agent 工作流程](.agents/skills/bytey-bank/SKILL.md)
 
-本分支针对独立 Worker `bytey-staging` 和 D1 `bytey-staging`。从空白账号开始，未迁移 BY2 认证或生产用户。禁止把这里的迁移直接套在旧生产库上。现有生产构建使用 npm 和旧部署参数，未来合并前需单独切换构建与数据库配置。
+默认配置指向独立验收 Worker `bytey-staging` 和 D1 `bytey-staging`。正式环境使用单独的 `wrangler.production.jsonc`，绑定 `bytey-production-v3`，从空白账号开始，未迁移 BY2 认证或生产用户。旧 `bytey-production` 数据库保留为回滚备份，禁止将 v3 迁移直接套在旧库。
 
 ## 本地验证
 
@@ -61,7 +61,20 @@ pnpm run test:voice
 
 ## 部署边界
 
-仓库中的 wrangler.jsonc 仅指向验收环境。使用 Cloudflare Secrets 配置随机 BETTER_AUTH_SECRET。不要把访问令牌、数据库授权码或用户资料放进 Git。只有管理员浏览器会话可以签发、撤销令牌。API 自动发布和回滚只允许当前验收地址与本地测试地址。生产发布保留人工审批，分支不含生产自动发布任务。
+默认 wrangler.jsonc 仅指向验收环境；wrangler.production.jsonc 独立指向生产 Worker 和新生产库。生产 Git 自动发布已暂停，主分支合并不会自动部署生产。手动上线前先验收、检查绑定与迁移，并使用 Cloudflare Secrets 为不同环境配置独立随机 BETTER_AUTH_SECRET。不要把访问令牌、数据库授权码或用户资料放进 Git。只有管理员浏览器会话可以签发、撤销令牌。API 自动发布和回滚只允许当前验收地址与本地测试地址。生产发布保留人工审批，分支不含生产自动发布任务。
+
+生产部署命令（仅经人工确认后执行）：
+
+```sh
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm build
+npx wrangler d1 migrations list DB --config wrangler.production.jsonc --remote
+# 确认备份、迁移和配置后，才允许执行：
+npx wrangler deploy --config wrangler.production.jsonc
+```
+
+新生产库已应用 0001–0004，写入 Wrangler 迁移账本并初始化 178 道题的 release 1。以后只应用新迁移；不要重跑 seed 或清空现有库。原生产版本与旧库用于紧急回退，不自动恢复旧 OAuth 配置。
 
 本版支持游客与邮箱密码登录。邮箱登录不依赖邮件服务，目前未启用邮件验证和密码重置。
 

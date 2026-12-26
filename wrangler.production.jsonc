@@ -1,0 +1,48 @@
+{
+  "name": "bytey",
+  "main": "apps/api/dist/worker.mjs",
+  "compatibility_date": "2026-06-19",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "BETTER_AUTH_URL": "https://bytey.jerikchan.workers.dev"
+  },
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  },
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bytey-production-v3",
+      "database_id": "4f411871-de41-4a03-9ab1-b0e4d9553810",
+      "migrations_dir": "packages/database/migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "AUTH_LIMIT",
+      "namespace_id": "2001",
+      "simple": {
+        "limit": 15,
+        "period": 60
+      }
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "27 19 * * *"
+    ]
+  }
+}
