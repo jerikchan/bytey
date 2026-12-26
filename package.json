@@ -1,6 +1,6 @@
 {
   "name": "bytey",
-  "version": "2.1.0",
+  "version": "2.3.0",
   "description": "Bytey 小字节 — A little smarter, byte by byte.",
   "scripts": {
     "test": "node tests/check.mjs",
@@ -10,7 +10,7 @@
     "offline": "npm run build && node offline.mjs",
     "postbuild": "node tests/verify-build.mjs",
     "typecheck": "tsc --noEmit",
-    "test:cloud": "node tests/cloud.mjs && node tests/oauth.mjs"
+    "test:cloud": "node tests/cloud.mjs && node tests/oauth.mjs && node tests/voice.mjs"
   },
   "keywords": [],
   "author": "",

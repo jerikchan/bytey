@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { eraseUserClips } from "./recorder";
 import { Providers } from "./providers";
 import type { Provider } from "../shared/oauth";
 import Dexie, { type Table } from "dexie";
@@ -317,6 +318,7 @@ export function useStudy(inQuiz: boolean) {
     localStorage.removeItem(who);
     queryClient.clear();
     await db().profiles.delete(u.id);
+    await eraseUserClips(u.id).catch(() => warning(true));
     display(guest());
     show("本机练习");
   }

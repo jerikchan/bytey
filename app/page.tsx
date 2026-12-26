@@ -1,4 +1,6 @@
 "use client";
+import { Speaking, VoiceTabs } from "./speaking";
+import type { Mode } from "../shared/speaking";
 import { Account, Insights, useStudy } from "./cloud";
 import { versions } from "./course";
 import { useEffect, useRef, useState } from "react";
@@ -49,7 +51,7 @@ const icons = [House, Layers, RotateCcw, Mic, Trophy];
 const nodeIcons = [Star, BookOpen, CodeXml, Dumbbell, Trophy];
 
 const panda = "/panda.webp";
-function play(s: string) {
+function play(s: string, rate = 0.91) {
   if (!window.speechSynthesis) {
     alert("当前浏览器不支持朗读，请在系统浏览器打开。");
     return;
@@ -57,7 +59,7 @@ function play(s: string) {
   speechSynthesis.cancel();
   const a = new SpeechSynthesisUtterance(s);
   a.lang = "en-US";
-  a.rate = 0.91;
+  a.rate = rate;
   a.onerror = (e) => {
     if (!["canceled", "interrupted"].includes(e.error))
       alert("当前设备无法朗读，请检查英文语音包。");
@@ -116,12 +118,16 @@ function shuffled(a: string[]) {
 }
 type Game = { ids: string[]; name: string; oral: boolean };
 function Quiz({
+  member,
+  initial,
   game,
   exit,
   mark,
   save,
   saved,
 }: {
+  member?: string;
+  initial: Mode;
   game: Game;
   exit: () => void;
   mark: (
@@ -134,6 +140,7 @@ function Quiz({
   save: (i: string) => void;
   saved: string[];
 }) {
+  const [speaking, setSpeaking] = useState(false);
   const [at, setAt] = useState(0),
     [choice, choose] = useState(""),
     [seen, reveal] = useState(false),
@@ -220,13 +227,17 @@ function Quiz({
         </button>
       </header>
       <div className="kicker">
-        {game.name}　·　{id}　·　{oral ? "口述自评" : "单选题"}
+        {game.name}　·　{id}　·　{oral ? "英语口语" : "单选题"}
       </div>
       <h1>{id.startsWith("E") ? q.title : q.en}</h1>
       <div className="flex flex-wrap gap-5 my-4">
         {!id.startsWith("E") && (
           <>
-            <button className="link" onClick={() => play(q.en)}>
+            <button
+              className="link"
+              disabled={speaking}
+              onClick={() => play(q.en)}
+            >
               <Volume2 size={18} /> 朗读题目
             </button>
             <button className="link" onClick={() => setCn(!cn)}>
@@ -261,17 +272,19 @@ function Quiz({
           ))}
         </div>
       ) : (
-        !seen && (
-          <p className="practiceHint">
-            <Mic size={22} />
-            请先用英文口述思路，再对照参考答案自评。
-          </p>
-        )
+        <Speaking
+          key={id + "-" + at}
+          initial={initial}
+          member={member}
+          qid={id}
+          listen={play}
+          onBusy={setSpeaking}
+        />
       )}
       {!seen ? (
         <button
           className="cta w-full"
-          disabled={!oral && !choice}
+          disabled={speaking || (!oral && !choice)}
           onClick={show}
         >
           {oral ? "查看参考答案" : "检查答案"}
@@ -291,7 +304,11 @@ function Quiz({
           </div>
           <p>{q.answer}</p>
           <div className="spoken">
-            <button className="link" onClick={() => play(q.say)}>
+            <button
+              className="link"
+              disabled={speaking}
+              onClick={() => play(q.say)}
+            >
               <Volume2 size={19} /> 英文参考回答
             </button>
             <p>{q.say}</p>
@@ -342,10 +359,18 @@ function Quiz({
           <div className="actions">
             {oral ? (
               <>
-                <button className="cta secondary" onClick={() => next(false)}>
+                <button
+                  className="cta secondary"
+                  disabled={speaking}
+                  onClick={() => next(false)}
+                >
                   需要复习
                 </button>
-                <button className="cta" onClick={() => next(true)}>
+                <button
+                  className="cta"
+                  disabled={speaking}
+                  onClick={() => next(true)}
+                >
                   已掌握 +10 XP
                 </button>
               </>
@@ -406,6 +431,7 @@ export default function Home() {
     };
   }, []);
 
+  const [voiceMode, setVoiceMode] = useState<Mode>("interview");
   const [page, go] = useState(0),
     [modal, pop] = useState(""),
     [game, setGame] = useState<Game | null>(null),
@@ -526,6 +552,8 @@ export default function Home() {
   if (game)
     return (
       <Quiz
+        member={cloud.user?.id}
+        initial={voiceMode}
         game={game}
         mark={mark}
         exit={() => {
@@ -849,8 +877,9 @@ export default function Home() {
                 ? "按题号或知识点查找，随时跳转练习。"
                 : page === 2
                   ? "答对后，这道题会自动移出错题本。"
-                  : "听题、口述，再对照英文参考回答自评。"}
+                  : "选一道题录音，回听自己的回答，或提交给 AI 教练。"}
             </p>
+            {page === 3 && <VoiceTabs mode={voiceMode} choose={setVoiceMode} />}
             <label className="search">
               <Search />
               <input
@@ -990,7 +1019,7 @@ export default function Home() {
               <div className="aboutBytey">
                 <img src={panda} alt="Bytey，一只喜欢编程的小熊猫" />
                 <div>
-                  <h2>Bytey 小字节 · 2.1</h2>
+                  <h2>Bytey 小字节 · 2.3</h2>
                   <div lang="en">A little smarter, byte by byte.</div>
                 </div>
               </div>

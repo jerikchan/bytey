@@ -1676,7 +1676,9 @@ body {
   place-items: center;
   background: #24394c;
   color: white;
-  font: 800 11px system-ui, sans-serif;
+  font:
+    800 11px system-ui,
+    sans-serif;
 }
 .social .google span {
   background: #ecf3ff;
@@ -1699,4 +1701,361 @@ body {
   padding: 10px 12px;
   border-radius: 12px;
   color: #087559;
+}
+
+/* Speaking practice */
+.voice-tabs {
+  display: flex;
+  gap: 5px;
+  background: #eef3f7;
+  padding: 5px;
+  border-radius: 16px;
+  margin: 0 0 18px;
+}
+.voice-tabs button,
+.voice-panel button,
+.voice-log summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 850;
+}
+.voice-tabs button {
+  flex: 1;
+  color: #637889;
+  border-radius: 12px;
+  min-height: 42px;
+  font-size: 15px;
+}
+.voice-tabs button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 2px 4px #1a3c561c;
+  color: #007d64;
+}
+.voice-panel {
+  border: 2px solid #d8ede8;
+  border-radius: 23px;
+  padding: 17px;
+  margin: 18px 0 22px;
+  background: linear-gradient(#f7fffc, #fff);
+  font-size: 15px;
+}
+.voice-panel svg {
+  flex-shrink: 0;
+}
+.voice-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.voice-panel .voice-tabs {
+  background: #e4f4ef;
+  margin-bottom: 13px;
+}
+.voice-panel .voice-tabs button:not([aria-pressed="true"]) {
+  color: #477267;
+}
+.voice-panel .voice-tabs button[aria-pressed="true"] {
+  opacity: 1;
+}
+.listen-card {
+  border-radius: 16px;
+  background: white;
+  border: 1px solid #cce9df;
+  box-shadow: 0 2px #deefe9;
+  padding: 16px;
+  margin: 0 0 18px;
+}
+.listen-card p {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.listen-card > div,
+.playback,
+.voice-quota,
+.voice-score,
+.voice-metrics,
+.word-grid {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.listen-card > div {
+  margin-top: 10px;
+  gap: 21px;
+  color: #087db5;
+}
+.recorder {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 16px 0 8px;
+}
+.recorder small,
+.voice-panel .voice-note,
+.voice-panel details,
+.voice-panel .voice-quota,
+.coach-edit small {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.65;
+  color: #627b8c;
+}
+.recorder small {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.recorder b {
+  color: #008265;
+  font-size: 16px;
+}
+.wave {
+  display: flex;
+  align-items: center;
+  width: min(88%, 290px);
+  height: 40px;
+  gap: 3px;
+}
+.wave i {
+  flex: 1;
+  min-width: 1px;
+  border-radius: 5px;
+  background: #9be5d2;
+}
+.mic-pad {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #00b98a;
+  color: white;
+  box-shadow:
+    0 5px #009977,
+    0 0 0 9px #dcf8ee;
+  margin: 8px auto 12px;
+}
+.mic-pad:active,
+.coach-submit:active {
+  transform: translateY(3px);
+}
+.recording .mic-pad {
+  background: #f45670;
+  box-shadow:
+    0 5px #d73d58,
+    0 0 0 9px #ffe5e9;
+}
+.recording b {
+  color: #cb324d;
+}
+.recording .wave i {
+  background: #f7879a;
+}
+.playback {
+  flex-wrap: nowrap;
+  margin: 12px 0;
+}
+.playback audio {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+}
+.playback button {
+  height: 44px;
+  width: 36px;
+  color: #bd405c;
+}
+.voice-panel .voice-note {
+  margin: 12px 0 0;
+}
+.voice-panel .voice-quota {
+  justify-content: space-between;
+  border-top: 1px solid #dfecea;
+  padding-top: 9px;
+  margin-top: 10px;
+}
+.voice-quota button,
+.voice-back,
+.coach-say svg {
+  color: #087eb7;
+}
+.coach-submit {
+  min-height: 46px;
+  width: 100%;
+  border-radius: 14px;
+  background: #147fc3;
+  box-shadow: 0 3px #05659e;
+  color: white;
+  margin: 10px 0 16px;
+}
+.voice-notice {
+  margin-top: 10px;
+  background: #fff4db;
+  color: #835109;
+  padding: 11px 13px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.voice-draft,
+.voice-result,
+.voice-log {
+  margin-top: 15px;
+  border-top: 1px solid #dfecea;
+  padding-top: 15px;
+}
+.voice-draft textarea {
+  display: block;
+  background: white;
+  border: 2px solid #d5e5ec;
+  border-radius: 13px;
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+  line-height: 1.5;
+  min-height: 125px;
+  margin-top: 8px;
+}
+.voice-score {
+  background: #e4fbf3;
+  color: #007a5c;
+  border-radius: 15px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+.voice-score b {
+  font-size: 28px;
+  font-weight: 950;
+}
+.voice-score small {
+  font-size: 14px;
+}
+.voice-score em {
+  font-style: normal;
+  font-size: 13px;
+  margin-left: auto;
+}
+.voice-metrics b {
+  background: #eff5fa;
+  color: #49667c;
+  font-size: 13px;
+  padding: 5px 8px;
+  border-radius: 10px;
+}
+.voice-result h3 {
+  margin: 18px 0 7px;
+  font-weight: 900;
+}
+.score-lines {
+  display: grid;
+  gap: 9px;
+  margin: 18px 0;
+  font-size: 14px;
+}
+.score-lines > div {
+  display: grid;
+  grid-template-columns: 75px 1fr 28px;
+  align-items: center;
+  gap: 8px;
+}
+.score-lines i {
+  display: block;
+  border-radius: 6px;
+  height: 9px;
+  background: #e8f0f4;
+}
+.score-lines i i {
+  background: #00bc8d;
+}
+.coach-edit,
+.coach-focus {
+  background: #f3f7fb;
+  border-radius: 14px;
+  padding: 13px;
+  margin-top: 9px;
+}
+.coach-edit del {
+  display: block;
+  color: #aa3a50;
+}
+.voice-panel .coach-edit button,
+.voice-panel .coach-say {
+  color: #06755a;
+  text-align: left;
+  justify-content: flex-start;
+  align-items: baseline;
+  margin: 5px 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.voice-panel .coach-say {
+  color: var(--text);
+}
+.word-grid {
+  gap: 6px;
+  margin: 12px 0;
+}
+.word-grid button {
+  display: block;
+  text-align: left;
+  padding: 5px 9px;
+  max-width: 100%;
+  border-radius: 8px;
+  color: #067256;
+  background: #ddf9ee;
+}
+.word-grid button small {
+  display: block;
+}
+.word-grid .word-change {
+  background: #fff0cf;
+  color: #915600;
+}
+.word-grid .word-skip {
+  background: #ffe4ea;
+  color: #b32749;
+}
+.word-grid .word-extra {
+  background: #ebe4ff;
+  color: #7152ab;
+}
+.voice-result details {
+  margin-top: 14px;
+}
+.voice-panel .voice-delete {
+  color: #a43e50;
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+.voice-log summary {
+  justify-content: flex-start;
+  cursor: pointer;
+}
+.voice-log button {
+  width: 100%;
+  padding: 10px 0;
+  border-bottom: 1px solid #ebf2f4;
+}
+.voice-log button b {
+  margin-left: auto;
+  color: #007657;
+}
+.voice-spinner {
+  animation: coach-spin 0.85s linear infinite;
+}
+@keyframes coach-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 440px) {
+  .voice-panel {
+    padding: 13px;
+  }
+  .voice-tabs button {
+    font-size: 14px;
+  }
+  .listen-card p {
+    font-size: 17px;
+  }
 }

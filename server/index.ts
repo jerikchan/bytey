@@ -2,6 +2,7 @@ import type {
   D1Database,
   ScheduledController,
 } from "@cloudflare/workers-types";
+import { speaking, maxAudio } from "./speaking";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getCookie, deleteCookie } from "hono/cookie";
@@ -50,7 +51,7 @@ app.get("/api/health", async (c) => {
   const count = await c.env.DB.prepare(
     "SELECT COUNT(*) AS n FROM questions WHERE version=1",
   ).first("n");
-  return c.json({ version: 2, release: "2.1.0", questions: count });
+  return c.json({ version: 2, release: "2.3.0", questions: count });
 });
 app.get("/api/library", async (c) => {
   const db = c.env.DB;
@@ -76,12 +77,11 @@ app.get("/api/library", async (c) => {
     })),
   });
 });
-app.use(
-  "/api/*",
+app.use("/api/*", (c, next) =>
   bodyLimit({
-    maxSize: 320000,
+    maxSize: c.req.path === "/api/speaking/transcribe" ? maxAudio : 320000,
     onError: (c) => c.json({ error: "数据过大" }, 413),
-  }),
+  })(c, next),
 );
 app.use("/api/*", async (c, next) => {
   const key = getCookie(c, cookie);
@@ -102,6 +102,7 @@ app.use("/api/*", async (c, next) => {
   }
   await next();
 });
+app.route("/api/speaking", speaking);
 app.get("/api/session", (c) => c.json(c.get("user")));
 app.get("/api/providers", providerStatus);
 app.use("/api/auth/*", async (c, next) => {
@@ -353,6 +354,9 @@ export default {
   async scheduled(_event: ScheduledController, env: Env) {
     const now = Date.now();
     await env.DB.batch([
+      env.DB.prepare("DELETE FROM speaking_usage WHERE started<?").bind(
+        now - 7 * 86400000,
+      ),
       env.DB.prepare("DELETE FROM sessions WHERE expires<=?").bind(now),
       env.DB.prepare("DELETE FROM oauth_attempts WHERE expires<=?").bind(now),
     ]);

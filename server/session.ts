@@ -1,4 +1,4 @@
-import type { D1Database, RateLimit } from "@cloudflare/workers-types";
+import type { Ai, D1Database, RateLimit } from "@cloudflare/workers-types";
 import type { Context } from "hono";
 import { setCookie } from "hono/cookie";
 import { drizzle } from "drizzle-orm/d1";
@@ -7,6 +7,7 @@ import type { Identity } from "../shared/contracts";
 import type { Study } from "../shared/study";
 export type Env = {
   DB: D1Database;
+  AI?: Ai;
   AUTH_LIMIT: RateLimit;
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;

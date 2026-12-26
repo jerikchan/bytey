@@ -6,7 +6,7 @@
 
 [打开 Bytey](https://bytey.jerikchan.workers.dev/) · [GitHub 仓库](https://github.com/jerikchan/bytey)
 
-## Bytey 2.1
+## Bytey 2.3
 
 学习端和[题库管理](https://bytey.jerikchan.workers.dev/admin/)共用一个 Cloudflare Worker。Next.js 静态导出负责学习端，React 和 Vite 构建后台。Hono 处理同源 API，oRPC 与 Zod 共享接口，TanStack Query 管理历史查询。Drizzle 和 D1 保存档案、会话、作答记录和版本化题库。每天 19:27 UTC 清理过期会话和未完成的授权。
 
@@ -15,6 +15,16 @@
 - 已登录用户的离线操作按账号暂存在 IndexedDB。重连或回到页面后按批重放，D1 按事件去重，按答题时的题目版本校验单选。口述题由用户自评。XP 用于个人练习，游客导入值和自评不适合作为竞赛排行依据。
 - 学习成就中可查看间隔复习和最近 30 次云端作答。答错后 10 分钟重练，连续答对按 1、3、7、14、30 天复习。
 - 首次管理员开通需在已登录设备打开后台。项目所有者在自己的 D1 控制台执行 `SELECT code FROM owner_setup WHERE id=1`，将结果填入后台，仅可使用一次。不要把授权码或密钥写入仓库、日志或工单。
+
+## 英语口语
+
+打开「英语口语」后选择面试回答或听句跟读，再选择题目。浏览器需要 HTTPS 或 localhost，并取得麦克风权限。每次录音 1–120 秒，开始录音会暂停朗读。录音中切换到后台时尝试结束录制。游客可以离线练习和回听。浏览器语音包可能需要网络。
+
+- 2.2 使用 MediaRecorder 和 Web Audio 在设备端解码为单声道 16 kHz WAV。IndexedDB 按用户、题目版本和模式暂存最近一次录音，每个档案最多 16 条。可单独删除，正常退出登录时清除该档案本机录音。
+- 2.3 仅在登录并点击提交后调用 Workers AI。音频从当前 Worker 传给 Whisper Large V3 Turbo，应用不在 D1 或 R2 保存音频。转写、时长、停顿估计和反馈保存到 D1。本题记录显示最近 10 条，可单条删除。转写前请避免在录音中包含秘密或他人个人信息。
+- 跟读按单词级编辑距离计算匹配度，点词可以慢听。面试允许校对转写后调用 GPT-OSS-20B。技术、清晰度、语法、结构和节奏五项按 35%、20%、15%、15%、15% 合成。节奏仅按原始转写的语速、填充词和本机估计的 1.2 秒以上停顿计算。所有分数供练习，不评判音素和口音，不自动发放 XP。
+- 每个 UTC 日学员 5 次转写、管理员 30 次，评测同样限次。请求推理前原子预占额度，失败也可能消耗额度。全站每天预留最多 8000 个估算单位，其他 Worker 的使用量不在此计数内，实际以 Cloudflare 为准。额度用尽后可继续自评。
+- 本地构建后运行 `VOICE_BROWSER=1 npm run test:cloud` 可测试录音、离线刷新、评测和重练。浏览器需安装 Chromium，可通过 `TEST_WAV` 指定合成语音文件。该测试使用本地模拟 AI。Wrangler 的 AI 绑定使用远端推理，实际提交会消耗配额。
 
 ## GitHub 和 Google 登录
 
@@ -42,6 +52,7 @@ npm run test:cloud
 npm run build
 npx wrangler d1 execute bytey-production --local --file=migrations/0001_initial.sql
 npx wrangler d1 execute bytey-production --local --file=migrations/0002_oauth.sql
+npx wrangler d1 execute bytey-production --local --file=migrations/0003_speaking.sql
 node scripts/seed.mjs > .wrangler/seed.sql
 npx wrangler d1 execute bytey-production --local --file=.wrangler/seed.sql
 npx wrangler dev --local --ip 127.0.0.1 --port 4420
