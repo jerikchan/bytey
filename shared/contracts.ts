@@ -59,7 +59,7 @@ export const cardSchema = z.object({
   extra: text,
   follow: text,
   refs: z.array(z.url({ protocol: /^https$/ })).max(10),
-  solutions: z.array(text).max(6),
+  solutions: z.array(z.string().max(16000)).max(6),
   p: z.enum(["P0", "P1", "P2", "P3"]),
   kind: z.enum(["A", "B", "C", "D"]),
   options: z

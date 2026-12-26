@@ -1,5 +1,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { build } from "esbuild";
+const {
+  outputFiles: [compiled],
+} = await build({
+  entryPoints: ["shared/contracts.ts"],
+  bundle: true,
+  write: false,
+  format: "esm",
+});
+const { cardSchema } = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(compiled.contents).toString("base64")
+);
 const read = (file) => fs.readFileSync(file, "utf8");
 const bank = JSON.parse(read("app/bank.json"));
 assert(bank.length > 0);
@@ -9,6 +22,11 @@ assert.equal(
   "Duplicate question IDs",
 );
 for (const q of bank) {
+  const checked = cardSchema.safeParse(q);
+  assert(
+    checked.success,
+    q.id + " cannot be edited in admin: " + checked.error?.message,
+  );
   for (const key of ["id", "en", "answer", "say"])
     assert(q[key]?.trim(), q.id + " missing " + key);
   if (q.options) {

@@ -345,7 +345,11 @@ function Workspace() {
               <button
                 onClick={() => {
                   try {
-                    change({ ...cardSchema.parse(JSON.parse(raw)), id: q.id });
+                    change({
+                      options: undefined,
+                      ...cardSchema.parse(JSON.parse(raw)),
+                      id: q.id,
+                    });
                     write("");
                   } catch {
                     note("题目 JSON 格式或字段无效");
