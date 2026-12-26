@@ -197,6 +197,14 @@ try {
     ).status,
     304,
   );
+  assert.equal(
+    (
+      await fetch(observed!.url, {
+        headers: { "if-none-match": "W/" + observed!.etag! },
+      })
+    ).status,
+    304,
+  );
   assert.deepEqual(await publicRpc.study.index({ release: 1 }), index);
   assert.equal(observed!.cache, "public, max-age=86400, immutable");
   assert.deepEqual(

@@ -13,6 +13,13 @@ import {
 import { studyQuestionBatchSize } from "../../../../packages/contracts/study-read";
 type PublicContext = { db: Env["DB"]; cache: { etag?: string } };
 const p = implement(publicContract).$context<PublicContext>();
+// GET uses weak comparison: Cloudflare's compression can weaken a strong ETag.
+function matchesEtag(header: string | undefined, etag: string) {
+  return (header || "").split(",").some((value) => {
+    const tag = value.trim();
+    return tag === "*" || tag.replace(/^W\//, "") === etag.replace(/^W\//, "");
+  });
+}
 async function head(db: Env["DB"]) {
   const rev = await latest(db);
   if (!rev)
@@ -70,7 +77,7 @@ publicStudyHttp.get("/public-rpc/*", async (c) => {
     if (cache.etag) {
       headers.set("Cache-Control", "public, no-cache");
       headers.set("ETag", cache.etag);
-      if (c.req.header("if-none-match") === cache.etag)
+      if (matchesEtag(c.req.header("if-none-match"), cache.etag))
         return new Response(null, { status: 304, headers });
     } else headers.set("Cache-Control", "public, max-age=86400, immutable");
   }
@@ -95,7 +102,7 @@ publicStudyHttp.get("/catalog", async (c) => {
   const etag = '"catalog-' + revision + '"';
   c.header("Cache-Control", "public, no-cache");
   c.header("ETag", etag);
-  return c.req.header("if-none-match") === etag
+  return matchesEtag(c.req.header("if-none-match"), etag)
     ? c.body(null, 304)
     : c.json({ revision });
 });
@@ -115,7 +122,7 @@ publicStudyHttp.get("/library", async (c) => {
       : "public, no-cache",
   );
   c.header("ETag", etag);
-  return c.req.header("if-none-match") === etag
+  return matchesEtag(c.req.header("if-none-match"), etag)
     ? c.body(null, 304)
     : c.json(await library(c.env.DB, release));
 });
@@ -125,7 +132,7 @@ publicStudyHttp.get("/study/manifest", async (c) => {
   const etag = '"study-manifest-' + rev + '"';
   c.header("Cache-Control", "public, no-cache");
   c.header("ETag", etag);
-  return c.req.header("if-none-match") === etag
+  return matchesEtag(c.req.header("if-none-match"), etag)
     ? c.body(null, 304)
     : c.json(await studyManifest(c.env.DB, rev));
 });
