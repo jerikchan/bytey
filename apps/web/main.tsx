@@ -18,12 +18,8 @@ import Home from "./page";
 import "@fontsource/nunito/latin-800.css";
 import "@fontsource/nunito/latin-900.css";
 import "./style.css";
+import { HomeSkeleton } from "./home-skeleton";
 
-const pending = () => (
-  <main className="finish" role="status">
-    正在加载学习路径…
-  </main>
-);
 const root = createRootRoute();
 const route = createRoute({
   getParentRoute: () => root,
@@ -57,7 +53,7 @@ function StudyPage() {
 }
 const router = createRouter({
   routeTree: root.addChildren([route]),
-  defaultPendingComponent: pending,
+  defaultPendingComponent: HomeSkeleton,
   defaultPendingMs: 0,
   defaultErrorComponent: () => (
     <main className="finish">
@@ -71,7 +67,7 @@ const router = createRouter({
 });
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
-    <Suspense fallback={pending()}>
+    <Suspense fallback={<HomeSkeleton />}>
       <RouterProvider router={router} />
     </Suspense>
   </QueryClientProvider>,

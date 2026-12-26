@@ -15,6 +15,36 @@ try {
   const url = app.base + "/";
   const click = (s) =>
     p.getByRole("button", { name: s, exact: true }).first().click();
+  // Hold the revision request so the initial loading UI is observable.
+  for (const w of [1366, 390, 320]) {
+    await p.setViewportSize({ width: w, height: 900 });
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const hold = async (route) => {
+      await gate;
+      await route.continue();
+    };
+    await p.route("**/api/catalog", hold);
+    try {
+      await p.goto(url, { waitUntil: "domcontentloaded" });
+      const skeleton = p.getByTestId("home-skeleton");
+      await skeleton.waitFor();
+      assert.equal(await skeleton.getAttribute("aria-busy"), "true");
+      assert.equal(
+        await p.getByRole("button", { name: "层叠与继承" }).count(),
+        0,
+      );
+      assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+      await p.screenshot({ path: "/tmp/bytey-skeleton-" + w + ".png" });
+    } finally {
+      release();
+    }
+    await p.getByRole("button", { name: "层叠与继承" }).waitFor();
+    await p.getByTestId("home-skeleton").waitFor({ state: "detached" });
+    await p.unroute("**/api/catalog", hold);
+  }
   for (const w of [1366, 390, 320]) {
     await p.setViewportSize({ width: w, height: 900 });
     await p.goto(url);
