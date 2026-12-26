@@ -1639,3 +1639,64 @@ body {
     padding: 9px;
   }
 }
+
+.social {
+  display: grid;
+  gap: 9px;
+  margin-top: 16px;
+  border-top: 1px solid #d6e8f5;
+  padding-top: 12px;
+}
+.social-title {
+  font-size: 13px;
+  color: #537189;
+  font-weight: 800;
+}
+.social .provider {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  color: #243b50;
+  font-size: 15px;
+  background: #fff;
+  border: 1px solid #cddfea;
+  box-shadow: 0 2px #cfdfeb;
+}
+.social .provider:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.social .provider span {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #24394c;
+  color: white;
+  font: 800 11px system-ui, sans-serif;
+}
+.social .google span {
+  background: #ecf3ff;
+  color: #245dbd;
+  font-size: 16px;
+}
+.social .provider em {
+  margin-left: auto;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+}
+.social .provider:disabled {
+  box-shadow: none;
+  color: #61788e;
+  cursor: default;
+}
+.sync-box .auth-note {
+  background: white;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: #087559;
+}

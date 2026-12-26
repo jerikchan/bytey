@@ -1,5 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { Providers } from "./providers";
+import type { Provider } from "../shared/oauth";
 import Dexie, { type Table } from "dexie";
 import {
   Cloud,
@@ -31,6 +33,15 @@ class Storage extends Dexie {
     this.version(1).stores({ profiles: "id", library: "" });
   }
 }
+const messages: Record<string, string> = {
+  "signed-in": "登录成功，已连接云端档案。",
+  linked: "绑定成功，下次可直接使用该账号登录。",
+  failed: "授权失败，请重新登录或稍后再试。",
+  expired: "授权已过期或登录状态已更改，请重新发起授权。",
+  cancelled: "已取消授权，原档案保持不变。",
+  conflict: "账号已绑定，无法覆盖其他绑定。请确认选择的账号。",
+  mismatch: "该账号未绑定到当前档案，请选择原账号。",
+};
 const guestKey = "bytey-1",
   who = "bytey-profile-v2";
 let storage: Storage;
@@ -76,6 +87,7 @@ function guest(): Study {
 }
 export function useStudy(inQuiz: boolean) {
   const [p, set] = useState<Study>(init),
+    [notice, inform] = useState(""),
     [ready, loaded] = useState(false),
     [warn, warning] = useState(false),
     [user, identify] = useState<Identity | null>(null),
@@ -169,9 +181,29 @@ export function useStudy(inQuiz: boolean) {
     let live = true;
     async function start() {
       try {
-        const u: Identity | null = JSON.parse(
+        let u: Identity | null = JSON.parse(
           localStorage.getItem(who) || "null",
         );
+        const params = new URL(location.href);
+        const result = params.searchParams.get("oauth");
+        if (result && Object.hasOwn(messages, result)) {
+          if (result === "signed-in" || result === "linked") {
+            let account: Identity | null;
+            try {
+              account = await identity();
+            } catch {
+              if (live) inform("网络连接失败，请联网后刷新此页完成登录。");
+              account = null;
+            }
+            if (!live) return;
+            if (account) {
+              u = account;
+              localStorage.setItem(who, JSON.stringify(account));
+              queryClient.clear();
+              inform(messages[result]);
+            } else inform("请检查网络与 Cookie 设置，刷新后重试。");
+          } else if (live) inform(messages[result]);
+        }
         const initial = u
           ? ((await db().profiles.get(u.id))?.p ?? init)
           : guest();
@@ -241,6 +273,24 @@ export function useStudy(inQuiz: boolean) {
       .then(() => schedule())
       .catch(() => warning(true));
   }
+  async function authorize(provider: Provider, resume: boolean) {
+    if (!navigator.onLine) throw Error("请联网后重试");
+    await db().open();
+    const u = current.current;
+    const input = u
+      ? { provider, intent: resume ? "resume" : "link", member: u.id }
+      : { provider, intent: "login", p: state.current };
+    const { url } = await request<{ url: string }>("auth/oauth/start", input);
+    const dest = new URL(url);
+    if (
+      dest.origin !==
+      (provider === "github"
+        ? "https://github.com"
+        : "https://accounts.google.com")
+    )
+      throw Error("授权地址无效");
+    location.assign(dest.href);
+  }
   async function login(key: string, name?: string) {
     await db().open();
     if (name !== undefined && !name.trim()) throw Error("请填写昵称");
@@ -262,6 +312,7 @@ export function useStudy(inQuiz: boolean) {
     if ((await db().profiles.get(u.id))?.pending.length)
       throw Error("本机还有待同步记录，请先完成同步或重新登录。");
     await request("auth/logout", {});
+    dismiss();
     useUser(null);
     localStorage.removeItem(who);
     queryClient.clear();
@@ -269,7 +320,29 @@ export function useStudy(inQuiz: boolean) {
     display(guest());
     show("本机练习");
   }
-  return { p, ready, warn, user, status, busy, login, logout, sync, record };
+  function dismiss() {
+    inform("");
+    const url = new URL(location.href);
+    if (url.searchParams.has("oauth")) {
+      url.searchParams.delete("oauth");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }
+  return {
+    p,
+    ready,
+    warn,
+    user,
+    status,
+    busy,
+    login,
+    logout,
+    sync,
+    record,
+    authorize,
+    notice,
+    dismiss,
+  };
 }
 type Cloud = ReturnType<typeof useStudy>;
 function generate() {
@@ -313,11 +386,14 @@ export function Account({ cloud: c }: { cloud: Cloud }) {
         <span className="cloud-icon">{c.user ? <Cloud /> : <KeyRound />}</span>
         <div>
           <b>{c.user?.name || "云端学习档案"}</b>
-          <small>
-            {c.user ? c.status : "用一把密钥，在手机和电脑上接着练。"}
-          </small>
+          <small>{c.user ? c.status : "在手机和电脑上接着练。"}</small>
         </div>
       </div>
+      {c.notice && (
+        <p className="auth-note" role="status">
+          {c.notice}
+        </p>
+      )}
       {!mode &&
         (!c.user ? (
           <div className="cloud-actions">
@@ -349,13 +425,20 @@ export function Account({ cloud: c }: { cloud: Cloud }) {
                 重新登录
               </button>
             )}
-            <small>退出后返回原来的游客进度。请妥善保存密钥。</small>
+            <small>退出后返回原来的游客进度。</small>
 
             <a href="/admin/" className="link">
               题库管理 <ArrowRight size={16} />
             </a>
           </>
         ))}
+      {!mode && c.ready && isSite() && (
+        <Providers
+          id={c.user?.id}
+          disabled={busy || c.busy || c.warn}
+          begin={c.authorize}
+        />
+      )}
       {mode && (
         <form
           onSubmit={(e) => {

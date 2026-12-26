@@ -82,6 +82,13 @@ try {
       sync: (...events) => rpc.sync({ member: user.id, events }),
     };
   }
+  const providers = await (await fetch(url + "/api/providers")).json();
+  assert.deepEqual(providers.enabled, []);
+  assert.equal(
+    (await post("auth/oauth/start", { intent: "login", provider: "github", p }))
+      .status,
+    503,
+  );
   const baseline = await (await fetch(url + "/api/library?full=1")).json();
   assert.equal(baseline.items.length, 178);
   const a = await login(),

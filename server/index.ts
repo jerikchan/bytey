@@ -1,11 +1,10 @@
 import type {
   D1Database,
-  RateLimit,
   ScheduledController,
 } from "@cloudflare/workers-types";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { getCookie, deleteCookie } from "hono/cookie";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, gt } from "drizzle-orm";
 import { implement, ORPCError } from "@orpc/server";
@@ -21,18 +20,16 @@ import {
 import { apply, type Change, type Study } from "../shared/study";
 import { members, sessions } from "./schema";
 
-type Env = { DB: D1Database; AUTH_LIMIT: RateLimit };
-const app = new Hono<{ Bindings: Env; Variables: { user: Identity | null } }>();
-const hex = (a: Uint8Array) =>
-  Array.from(a, (x) => x.toString(16).padStart(2, "0")).join("");
-const digest = async (s: string) =>
-  hex(
-    new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)),
-    ),
-  );
-const days = 30 * 86400;
-const cookie = "bytey_session";
+import {
+  cookie,
+  digest,
+  issue,
+  normalize,
+  type Env,
+  type App,
+} from "./session";
+import { oauth, providerStatus } from "./oauth";
+const app = new Hono<App>();
 app.onError((err, c) => {
   console.error("api", err.name);
   return c.json({ error: "服务暂不可用，请稍后重试" }, 503);
@@ -53,7 +50,7 @@ app.get("/api/health", async (c) => {
   const count = await c.env.DB.prepare(
     "SELECT COUNT(*) AS n FROM questions WHERE version=1",
   ).first("n");
-  return c.json({ version: 2, questions: count });
+  return c.json({ version: 2, release: "2.1.0", questions: count });
 });
 app.get("/api/library", async (c) => {
   const db = c.env.DB;
@@ -106,12 +103,14 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 app.get("/api/session", (c) => c.json(c.get("user")));
+app.get("/api/providers", providerStatus);
 app.use("/api/auth/*", async (c, next) => {
   const ip = c.req.header("cf-connecting-ip") || "local";
   if (c.env.AUTH_LIMIT && !(await c.env.AUTH_LIMIT.limit({ key: ip })).success)
     return c.json({ error: "尝试次数过多，请稍后重试" }, 429);
   await next();
 });
+app.route("/api/auth/oauth", oauth);
 app.post("/api/auth/login", async (c) => {
   const input = z
     .object({
@@ -128,11 +127,7 @@ app.post("/api/auth/login", async (c) => {
   const fingerprint = await digest(key);
   if (create) {
     // Only the first creation can import local history. Never overwrite an existing account.
-    const p = create.p;
-    p.done = [...new Set(p.done)].filter((id) => !p.wrong.includes(id));
-    p.saved = [...new Set(p.saved)];
-    p.wrong = [...new Set(p.wrong)];
-    p.claimed = [...new Set(p.claimed)];
+    const p = normalize(create.p);
     await db
       .insert(members)
       .values({
@@ -150,19 +145,7 @@ app.post("/api/auth/login", async (c) => {
     .where(eq(members.fingerprint, fingerprint))
     .limit(1);
   if (!u) return c.json({ error: "密钥不匹配，请检查后重试" }, 401);
-  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
-  await db.insert(sessions).values({
-    digest: await digest(token),
-    member: u.id,
-    expires: Date.now() + days * 1000,
-  });
-  setCookie(c, cookie, token, {
-    httpOnly: true,
-    sameSite: "Lax",
-    path: "/",
-    secure: c.req.url.startsWith("https:"),
-    maxAge: days,
-  });
+  await issue(c, u.id);
   return c.json(u);
 });
 app.post("/api/auth/logout", async (c) => {
@@ -368,8 +351,10 @@ app.notFound((c) => c.json({ error: "未找到接口" }, 404));
 export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledController, env: Env) {
-    await env.DB.prepare("DELETE FROM sessions WHERE expires<=?")
-      .bind(Date.now())
-      .run();
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE expires<=?").bind(now),
+      env.DB.prepare("DELETE FROM oauth_attempts WHERE expires<=?").bind(now),
+    ]);
   },
 };

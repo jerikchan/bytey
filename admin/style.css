@@ -236,3 +236,30 @@ footer span {
     font-size: 16px;
   }
 }
+.connections {
+  background: #fff;
+  margin: 0 0 16px;
+  padding: 12px 18px;
+  border: 1px solid #dbe7ef;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.connections summary {
+  cursor: pointer;
+  color: #157155;
+  font-weight: 800;
+}
+.connections div {
+  border-top: 1px solid #e2eaf0;
+  padding: 12px 0;
+}
+.connections code,
+.connections small {
+  display: block;
+  margin: 8px 0;
+  user-select: all;
+}
+.connections button {
+  font-size: 13px;
+  padding: 7px 12px;
+}

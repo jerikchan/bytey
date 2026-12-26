@@ -14,7 +14,8 @@ import { identity, request, rpc, type Library } from "../shared/client";
 import { cardSchema, type Identity, type Entry } from "../shared/contracts";
 import { units } from "../app/course";
 import "./style.css";
-const names = units.flatMap((u) =>
+import { providers, names, type ProviderStatus } from "../shared/oauth";
+const lessonNames = units.flatMap((u) =>
   u.lessons.map((l) => u.name + " / " + l.title),
 );
 function blank(): Entry {
@@ -279,7 +280,7 @@ function Workspace() {
                   edit({ ...item, slot: +e.target.value });
                 }}
               >
-                {names.map((v, i) => (
+                {lessonNames.map((v, i) => (
                   <option key={v} value={i}>
                     {v}
                   </option>
@@ -377,6 +378,73 @@ function Workspace() {
     </>
   );
 }
+function Connections() {
+  const [status, setStatus] = useState<ProviderStatus>();
+  const [msg, setMsg] = useState("");
+  const check = () =>
+    request<ProviderStatus>("providers")
+      .then((s) => {
+        setStatus(s);
+        setMsg("");
+      })
+      .catch(() => setMsg("暂时无法检查，请联网后重试。"));
+  useEffect(() => {
+    void check();
+  }, []);
+  return (
+    <details className="connections">
+      <summary>
+        第三方登录设置 ·{" "}
+        {status ? status.enabled.length + "/2 已配置" : "检查配置"}
+      </summary>
+      <p>
+        在平台创建 Bytey 应用。主页填写 {location.origin}/
+        ，回调地址请完整复制。Google 请选择 Web 应用。
+      </p>
+      {providers.map((p) => {
+        const url = location.origin + "/api/auth/oauth/" + p + "/callback";
+        const prefix = p.toUpperCase();
+        return (
+          <div key={p}>
+            <a
+              href={
+                p === "github"
+                  ? "https://github.com/settings/applications/new"
+                  : "https://console.cloud.google.com/auth/clients"
+              }
+              target="_blank"
+              rel="noreferrer"
+            >
+              {names[p]} ↗ · {status?.enabled.includes(p) ? "已配置" : "待配置"}
+            </a>
+            <code>{url}</code>
+            <button
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setMsg("已复制 " + names[p] + " 回调地址");
+                } catch {
+                  setMsg("请手动选择地址复制");
+                }
+              }}
+            >
+              复制回调地址
+            </button>
+            <small>
+              Worker Secrets · {prefix}_CLIENT_ID 和 {prefix}_CLIENT_SECRET
+            </small>
+          </div>
+        );
+      })}
+      <p>
+        在 Cloudflare 的 bytey Worker 设置中添加上述同名 Secret
+        并部署。请勿把密钥粘贴到题库或提交到代码仓库。配置状态只表示已填写，需用真实账号验证授权。
+      </p>
+      <button onClick={() => void check()}>重新检查</button>
+      <span role="status">{msg}</span>
+    </details>
+  );
+}
 function Admin() {
   const [u, set] = useState<Identity | null>(),
     [error, fail] = useState(false);
@@ -401,7 +469,10 @@ function Admin() {
       ) : u === undefined ? (
         <p>正在确认权限…</p>
       ) : u?.role === "admin" ? (
-        <Workspace />
+        <>
+          <Connections />
+          <Workspace />
+        </>
       ) : (
         <Gate user={u} />
       )}

@@ -415,6 +415,13 @@ export default function Home() {
   const [today, day] = useState("");
   const cloud = useStudy(!!game);
   const { p, record, warn, ready } = cloud;
+  function closeSettings() {
+    cloud.dismiss();
+    pop("");
+  }
+  useEffect(() => {
+    if (ready && cloud.notice) pop("学习设置");
+  }, [ready, cloud.notice]);
   useEffect(() => {
     day(date());
     const t = setInterval(() => day(date()), 30000);
@@ -951,7 +958,7 @@ export default function Home() {
         )}
       </div>
       {modal && (
-        <Modal title={modal} close={() => pop("")}>
+        <Modal title={modal} close={closeSettings}>
           {modal === "选择单元" ? (
             units.map((u, i) => (
               <button className="unitRow" key={i} onClick={() => change(i)}>
@@ -983,7 +990,7 @@ export default function Home() {
               <div className="aboutBytey">
                 <img src={panda} alt="Bytey，一只喜欢编程的小熊猫" />
                 <div>
-                  <h2>Bytey 小字节 · 2.0</h2>
+                  <h2>Bytey 小字节 · 2.1</h2>
                   <div lang="en">A little smarter, byte by byte.</div>
                 </div>
               </div>
@@ -1030,7 +1037,7 @@ export default function Home() {
                 每答对或自评掌握一题得 10
                 XP。游客进度仅保存在本机，启用同步后可跨设备练习。打卡按设备本地日期记录。
               </p>
-              <button className="cta w-full mt-6" onClick={() => pop("")}>
+              <button className="cta w-full mt-6" onClick={closeSettings}>
                 完成
               </button>
             </>
