@@ -26,7 +26,7 @@ try {
       await gate;
       await route.continue();
     };
-    await p.route("**/api/study/manifest", hold);
+    await p.route("**/api/public-rpc/study/manifest*", hold);
     try {
       await p.goto(url, { waitUntil: "domcontentloaded" });
       const skeleton = p.getByTestId("home-skeleton");
@@ -49,7 +49,7 @@ try {
     }
     await p.getByRole("button", { name: "层叠与继承" }).waitFor();
     await p.getByTestId("home-skeleton").waitFor({ state: "detached" });
-    await p.unroute("**/api/study/manifest", hold);
+    await p.unroute("**/api/public-rpc/study/manifest*", hold);
   }
   // A slow session must not block the curriculum, and a slow phrase/detail
   // request cannot hide the nav or curriculum. No full-bank request on boot.
@@ -71,8 +71,8 @@ try {
     await questionGate;
     await route.continue();
   };
-  await p.route("**/api/session", slowSession);
-  await p.route("**/api/study/questions?*", slowQuestions);
+  await p.route("**/api/rpc/account/session", slowSession);
+  await p.route("**/api/public-rpc/study/questions?*", slowQuestions);
   try {
     await p.setViewportSize({ width: 1366, height: 900 });
     await p.goto(url, { waitUntil: "domcontentloaded" });
@@ -89,7 +89,8 @@ try {
         .isEnabled(),
     );
     assert(!observed.includes("/api/library"));
-    assert(!observed.includes("/api/study/index"));
+    assert(!observed.includes("/api/study/manifest"));
+    assert(!observed.includes("/api/public-rpc/study/index"));
     assert(
       !observed.some((x) =>
         /\/(quiz|speaking|recorder|question-list)-.*\.js$/.test(x),
@@ -108,8 +109,8 @@ try {
   } finally {
     resumeSession();
     resumeQuestions();
-    await p.unroute("**/api/session", slowSession);
-    await p.unroute("**/api/study/questions?*", slowQuestions);
+    await p.unroute("**/api/rpc/account/session", slowSession);
+    await p.unroute("**/api/public-rpc/study/questions?*", slowQuestions);
     p.off("request", log);
   }
   console.log(
@@ -121,7 +122,7 @@ try {
     failManifest
       ? route.fulfill({ status: 503, body: "offline" })
       : route.continue();
-  await p.route("**/api/study/manifest", failedManifest);
+  await p.route("**/api/public-rpc/study/manifest*", failedManifest);
   await p.goto(url);
   await p.locator("main.center").getByRole("alert").waitFor();
   assert(
@@ -136,7 +137,7 @@ try {
     .getByRole("button", { name: "重试", exact: true })
     .click();
   await p.getByRole("button", { name: "层叠与继承" }).waitFor();
-  await p.unroute("**/api/study/manifest", failedManifest);
+  await p.unroute("**/api/public-rpc/study/manifest*", failedManifest);
   for (const w of [1366, 390, 320]) {
     await p.setViewportSize({ width: w, height: 900 });
     await p.goto(url);

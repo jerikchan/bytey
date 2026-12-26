@@ -158,6 +158,48 @@ try {
   console.log(
     "Voice API passed: alignment, max duration, identity isolation, concurrent quotas, deduplication, transcript edits and deletion",
   );
+  const c = await account();
+  const { createORPCClient } = await import("@orpc/client");
+  const { RPCLink } = await import("@orpc/client/fetch");
+  const rpc = (user) =>
+    createORPCClient(
+      new RPCLink({
+        url: base + "/api/rpc",
+        headers: () => ({ "x-bytey": "3", cookie: user.cookie }),
+      }),
+    );
+  const client = rpc(c);
+  const filter = {
+    member: c.member,
+    qid: "E01",
+    version: 1,
+    mode: "interview",
+  };
+  const take = crypto.randomUUID();
+  const audio = new File([sample(120)], "recording.wav", { type: "audio/wav" });
+  const resultRpc = await client.speaking.transcribe({
+    ...filter,
+    take,
+    pauses: 1,
+    audio,
+  });
+  assert.equal(resultRpc.ms, 120000);
+  const review = {
+    member: c.member,
+    take,
+    transcript: "Should I describe the styles and layout?",
+  };
+  await assert.rejects(rpc(b).speaking.evaluate(review));
+  assert.equal(
+    (await client.speaking.evaluate(review)).report.scores.technical,
+    80,
+  );
+  assert.equal((await client.speaking.history(filter)).items.length, 1);
+  await client.speaking.delete({ member: c.member, take });
+  assert.equal((await client.speaking.history(filter)).items.length, 0);
+  console.log(
+    "oRPC multipart WAV (120 seconds), typed voice history/evaluation/delete and cross-user guard OK",
+  );
   if (useBrowser) {
     const user = await account();
     const browser = await chromium.launch({

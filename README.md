@@ -23,21 +23,31 @@ pnpm run test:voice
 
 - apps/web 使用 React、Vite、TanStack Router、Query 和 Suspense。首次进入时立即渲染导航，并行请求公开课程目录与会话。学习路径、题目列表、练习及口语组件使用局部 Suspense/错误边界。账号/进度尚未确认时仍可浏览目录，但禁止作答或写入游客进度，防止误写已登录用户记录。题库按发布版本加载索引与关卡详情，当前/下一关按需预取；不逐题请求。返回前台、退出练习及空闲期间检查新版本。
 - apps/admin 提供题目编辑、跨关移动、重练标记和 AI 访问令牌管理。
-- apps/api 使用 Hono，提供 Better Auth、oRPC 学习进度与后台服务、语音接口和 AI REST API。
+- apps/api 使用 Hono 作为 HTTP 宿主，按 study、account、progress、admin、bank、speaking 划分模块，统一使用 oRPC 实现站内业务接口。Better Auth 与对外 AI REST API 保持原协议。
 - packages/contracts 共享 Zod、发布校验、学习规则与语音评分工具。packages/query 管理类型化查询。packages/auth 与 packages/database 管理 Better Auth、Drizzle 表和 D1 迁移。
 - 业务数据以 D1 为准。课程清单按批次存入 releases.course，release_items 关联题目版本与关卡，questions 保留历史内容。journal 保存原始事件，members.progress 保存当前掌握状态。seed.json 仅用于初始化及测试。公开练习题包含参考答案，不适合保密考试。
 - PWA 预缓存入口与必要静态资源，按需加载的 JS 在使用后缓存，排除 API 和管理端。游客进度在 localStorage，用户录音在本机 IndexedDB。登录用户作答在线提交，未成功的操作仅在当前页面内存中保留，退出前请确认同步。清理站点数据会删除本机记录。
 
+## oRPC 分层与目录
+
+- `packages/contracts/{contracts,public-contract,schemas,voice-contract,token-contract}.ts`：共享输入和输出 Zod 契约；前端不依赖 Worker 或数据库实现。
+- `packages/query/{transport,study,auth}.ts`：oRPC transport 与 TanStack Query 的类型化 queryOptions / mutationOptions，公开查询与需会话的调用独立客户端；Better Auth 使用原生 SDK。
+- `apps/api/modules/`：业务路由、服务、题库读取仓储；`middleware/` 管理来源校验与请求体大小，`context.ts` 统一会话与授权。仅公开课程数据可缓存；用户进度、账号、后台与口语均 no-store。
+- `apps/web/src/`：app 启动与页面状态编排、routes 页面/懒加载边界、layouts 导航、features 按业务领域（account、achievements、learning-path、progress、question-bank、quiz、speaking）组织 UI 与逻辑；components 与 lib 为公共组件/工具。
+- `apps/admin/src/`：app 会话与 Query Provider，features/editor 管理题库编辑工作区、侧栏、表单和工作区状态，features/tokens 管理 AI 令牌。
+
+站内全部业务请求通过 oRPC：公开 `study.catalog / manifest / index / questions`；私有 `sync / history / account.session / account.claimOwner / admin.overview / admin.library / admin.publish / admin.tokens.list / issue / revoke / speaking.history / transcribe / evaluate / delete`。录音使用 oRPC multipart File（非 base64 JSON），上限为 120 秒 WAV。私有端点使用 `/api/rpc`，公开端点使用 `/api/public-rpc` 的 GET RPCLink；不使用凭证发起公开请求。外部 AI 不必安装 JavaScript SDK，继续使用稳定的 `/api/bank/v1/*` REST + OpenAPI + Bearer Token，原有 REST 路径也保留兼容先前缓存的页面和 PWA。
+
 ## 学习端读取 API
 
-保持旧版 /api/library 与 AI 管理 API 不变。所有读接口公开、无登录依赖：
+新版前端通过以下 oRPC procedure 请求（GET，按 oRPC 协议编码参数）；对应旧 REST 路径仅作为兼容层。所有读接口公开、无登录依赖：
 
-| 接口                                           | 用途                                                                    | 缓存                  |
-| ---------------------------------------------- | ----------------------------------------------------------------------- | --------------------- |
-| GET /api/study/manifest                        | 最新发布版本、课程结构、题号与掌握度 epoch                              | ETag 重新验证         |
-| GET /api/study/index?release=1                 | 仅题号、标题、英文/中文题干、优先级、是否单选；进入题库/复习/口语时加载 | 版本化、24h immutable |
-| GET /api/study/questions?release=1&ids=N01,N02 | 指定发布版本内完整题目，最多 40 个不同题号；超限 400，未知版本/题目 404 | 版本化、24h immutable |
-| GET /api/catalog                               | 轻量发布版本检查，练习期间不切换版本                                    | ETag 重新验证         |
+| oRPC procedure（兼容 REST 路径）                                  | 用途                                                                    | 缓存                  |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------- |
+| study.manifest（GET /api/study/manifest）                         | 最新发布版本、课程结构、题号与掌握度 epoch                              | ETag 重新验证         |
+| study.index（GET /api/study/index?release=1）                     | 仅题号、标题、英文/中文题干、优先级、是否单选；进入题库/复习/口语时加载 | 版本化、24h immutable |
+| study.questions（GET /api/study/questions?release=1&ids=N01,N02） | 指定发布版本内完整题目，最多 40 个不同题号；超限 400，未知版本/题目 404 | 版本化、24h immutable |
+| study.catalog（GET /api/catalog）                                 | 轻量发布版本检查，练习期间不切换版本                                    | ETag 重新验证         |
 
 目录固定在页面启动的 release，详情、索引以及语音/作答使用对应题目版本。发布或回滚不会改变旧版本快照。详情批量查询按 release + 排序后的题号集缓存，超大关卡分批并限制并发。正常网络在页面可用后预取一个关卡，省流量/2G 则跳过推测性预取。题库列表一次展示 50 条，可继续加载；搜索索引仍按整个发布版本下载（不包含答案、选项、代码、解析），未来超大题库可进一步改造为服务端分页搜索。无需新增数据库迁移，也无需新增离线题库缓存。
 

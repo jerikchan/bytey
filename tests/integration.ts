@@ -45,8 +45,34 @@ try {
   assert.ok(id);
   console.log("Better Auth signup + session ok");
   assert.equal((await send("bank/tokens", {}, cookie)).status, 403);
-  const code = await db.prepare("SELECT code FROM owner_setup").first("code");
-  assert.equal((await send("owner", { code }, cookie)).status, 200);
+  const { createORPCClient } = await import("@orpc/client");
+  const { RPCLink } = await import("@orpc/client/fetch");
+  const privateClient = (headers: Record<string, string> = {}) =>
+    createORPCClient(
+      new RPCLink({
+        url: base + "/api/rpc",
+        headers: () => ({ "x-bytey": "3", ...headers }),
+      }),
+    ) as import("@orpc/contract").ContractRouterClient<
+      typeof import("../packages/contracts/contracts").contract
+    >;
+  const rpc = privateClient({ cookie });
+  const code = await db
+    .prepare("SELECT code FROM owner_setup")
+    .first<string>("code");
+  assert.equal((await rpc.account.session())?.id, id);
+  assert.equal(await privateClient().account.session(), null);
+  await assert.rejects(rpc.admin.overview(), { code: "FORBIDDEN" });
+  await assert.rejects(rpc.account.claimOwner({ code: "0".repeat(48) }), {
+    code: "FORBIDDEN",
+  });
+  assert.equal(
+    await db.prepare("SELECT code FROM owner_setup").first("code"),
+    code,
+  );
+  assert.deepEqual(await rpc.account.claimOwner({ code: code! }), { ok: true });
+  assert.equal((await rpc.account.session())?.role, "admin");
+  assert.equal((await send("owner", { code }, cookie)).status, 403);
   const mint = async (scopes: string[]) =>
     (await (
       await send("bank/tokens", { label: "tests", hours: 1, scopes }, cookie)
@@ -58,6 +84,27 @@ try {
     "rollback",
   ]);
   assert.ok(token);
+  await assert.rejects(
+    privateClient({
+      cookie,
+      authorization: "Bearer " + token,
+    }).admin.overview(),
+    { code: "FORBIDDEN" },
+  );
+  const rpcToken = await rpc.admin.tokens.issue({
+    label: "rpc tests",
+    hours: 1,
+    scopes: ["read"],
+  });
+  assert((await rpc.admin.tokens.list()).some((t) => t.id === rpcToken.id));
+  assert.deepEqual(await rpc.admin.tokens.revoke({ id: rpcToken.id }), {
+    revoked: true,
+  });
+  assert.equal(
+    (await send("bank/v1/export", undefined, "", rpcToken.token)).status,
+    401,
+  );
+  assert.equal((await rpc.admin.overview()).users, 1);
   const bank = async (
     path: string,
     body?: unknown,
@@ -108,6 +155,74 @@ try {
     ).status,
     400,
   );
+  let observed:
+    | {
+        url: string;
+        method: string;
+        cache: string | null;
+        etag: string | null;
+        cookie: string | null;
+      }
+    | undefined;
+  const publicRpc = createORPCClient(
+    new RPCLink({
+      url: base + "/api/public-rpc",
+      method: "GET",
+      maxUrlLength: 4096,
+      fetch: async (request) => {
+        const response = await fetch(request);
+        observed = {
+          url: request.url,
+          method: request.method,
+          cache: response.headers.get("cache-control"),
+          etag: response.headers.get("etag"),
+          cookie: response.headers.get("set-cookie"),
+        };
+        return response;
+      },
+    }),
+  ) as import("@orpc/contract").ContractRouterClient<
+    typeof import("../packages/contracts/public-contract").publicContract
+  >;
+  assert.deepEqual(await publicRpc.study.manifest(), manifest);
+  assert.equal(observed!.method, "GET");
+  assert.equal(observed!.cache, "public, no-cache");
+  assert.equal(observed!.cookie, null);
+  assert.ok(observed!.etag);
+  assert.equal(
+    (
+      await fetch(observed!.url, {
+        headers: { "if-none-match": observed!.etag! },
+      })
+    ).status,
+    304,
+  );
+  assert.deepEqual(await publicRpc.study.index({ release: 1 }), index);
+  assert.equal(observed!.cache, "public, max-age=86400, immutable");
+  assert.deepEqual(
+    await publicRpc.study.questions({ release: 1, ids: ["N01", "N02"] }),
+    detail,
+  );
+  await assert.rejects(
+    publicRpc.study.questions({ release: 1, ids: ["N01", "N01"] }),
+    { code: "BAD_REQUEST" },
+  );
+  await assert.rejects(
+    publicRpc.study.questions({ release: 1, ids: ["Z99"] }),
+    { code: "NOT_FOUND" },
+  );
+  assert.equal(observed!.cache, "private, no-store");
+  assert.deepEqual(await publicRpc.study.catalog(), { revision: 1 });
+  assert.equal((await rpc.admin.library()).items.length, 178);
+  assert.equal(
+    (await send("rpc/account/session", {}, cookie)).headers.get(
+      "cache-control",
+    ),
+    "private, no-store",
+  );
+  console.log(
+    "oRPC public GET + cache headers, private session + owner and admin token scopes OK",
+  );
   const libraryResponse = await get("library?release=1");
   assert(
     Buffer.byteLength(JSON.stringify(manifest)) <
@@ -130,16 +245,8 @@ try {
   });
   const q = await bank("export?id=N59");
   assert.ok(q.referencedBy.includes("N58"));
-  const { createORPCClient } = await import("@orpc/client");
-  const { RPCLink } = await import("@orpc/client/fetch");
-  const rpc: any = createORPCClient(
-    new RPCLink({
-      url: base + "/api/rpc",
-      headers: () => ({ cookie, "x-bytey": "3" }),
-    }),
-  );
   const events = ["N01", "N02"].map((qid) => ({
-    kind: "answer",
+    kind: "answer" as const,
     id: qid,
     choice: 0,
     version: 1,
@@ -188,6 +295,11 @@ try {
   assert.deepEqual(await get("study/questions?release=1&ids=N01,N02"), detail);
   const updated = await get("study/manifest");
   assert.equal(updated.revision, 2);
+  assert.deepEqual(await publicRpc.study.manifest(), updated);
+  assert.deepEqual(
+    await publicRpc.study.questions({ release: 1, ids: ["N01", "N02"] }),
+    detail,
+  );
   assert.equal(updated.epochs.N02, 2);
   assert.equal(
     (await get("study/questions?release=2&ids=N02")).items[0].q.options[0],
@@ -204,7 +316,7 @@ try {
   assert.deepEqual(late.p.done, ["N01"]);
   const history = await rpc.history({ member: id });
   assert.equal(history.length, 3);
-  assert(history.every((e) => e.version === 1 && e.ok));
+  assert(history.every((e) => e.kind === "answer" && e.version === 1 && e.ok));
   const back = await bank("preview", {
     base: 2,
     target: 1,

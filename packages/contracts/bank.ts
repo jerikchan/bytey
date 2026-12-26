@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cardSchema, type Entry } from "./contracts";
+import { cardSchema, type Entry } from "./schemas";
 const key = cardSchema.shape.id;
 const nonempty = z.string().trim().min(1);
 export const courseSchema = z.strictObject({
