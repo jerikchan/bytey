@@ -174,6 +174,26 @@ try {
   await launch("Q01-V1");
   assert(await page.locator("#question-draft").isVisible());
   assert.equal(await page.locator(".mic-pad").count(), 0);
+  const assertNoFocusZoomTrigger = async () => {
+    const editor = page.locator("#question-draft");
+    await editor.focus();
+    const metrics = await editor.evaluate((el) => ({
+      font: parseFloat(getComputedStyle(el).fontSize),
+      focused: document.activeElement === el,
+      overflow: document.documentElement.scrollWidth > innerWidth,
+      viewport: document.querySelector('meta[name="viewport"]').content,
+    }));
+    assert(metrics.font >= 16, "iOS focus zoom threshold");
+    assert(metrics.focused);
+    assert(!metrics.overflow);
+    assert(
+      !/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0+)?(?:,|$)/i.test(
+        metrics.viewport,
+      ),
+      "Preserve pinch zoom",
+    );
+  };
+  await assertNoFocusZoomTrigger();
   await page.locator("#question-draft").fill("log 0, commit 42");
   await click("查看参考答案");
   await click("已掌握 +10 XP");
@@ -195,6 +215,11 @@ try {
   await click("退出练习");
   await launch("N74");
   assert(await page.locator(".code-draft").isVisible());
+  for (const width of [320, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    await assertNoFocusZoomTrigger();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.locator(".mic-pad").count(), 0);
   await click("退出练习");
   await launch("E01");

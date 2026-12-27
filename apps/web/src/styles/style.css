@@ -2202,11 +2202,11 @@ body {
   background: #fbfdff;
   resize: vertical;
   min-height: 100px;
+  font-size: 16px;
   line-height: 1.55;
 }
 .written-answer textarea.code-draft {
   font-family: ui-monospace, monospace;
-  font-size: 14px;
   white-space: pre;
 }
 .written-answer small,
