@@ -18,6 +18,12 @@ try {
     github: true,
     google: true,
   });
+  const rejected = await fetch(base + "/api/auth/sign-in/social", {
+    method: "POST",
+    headers: { origin: "https://untrusted.example", "content-type": "application/json" },
+    body: JSON.stringify({ provider: "github" }),
+  });
+  assert.equal(rejected.status, 403);
   for (const provider of ["github", "google"]) {
     const r = await fetch(base + "/api/auth/sign-in/social", {
       method: "POST",

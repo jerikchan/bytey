@@ -56,6 +56,7 @@ app.all("/api/rpc/*", async (c) => {
     context: {
       db: c.env.DB,
       env: c.env,
+      origin: new URL(c.req.url).origin,
       user: c.get("user"),
       hasBearer: !!c.req.header("authorization"),
     },
