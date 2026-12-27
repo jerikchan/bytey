@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { speakingCategorySchema } from "./speaking-question";
 import { courseSchema } from "./bank";
 import { entrySchema, idSchema, cardSchema } from "./schemas";
 import { studyQuestionBatchSize } from "./study-read";
@@ -38,7 +39,11 @@ export const publicContract = {
                 topics: true,
                 difficulty: true,
               })
-              .extend({ single: z.boolean() }),
+              .extend({
+                single: z.boolean(),
+                speakingCategory: speakingCategorySchema.optional(),
+                speakingSeconds: z.int().min(15).max(120).optional(),
+              }),
           ),
         }),
       ),

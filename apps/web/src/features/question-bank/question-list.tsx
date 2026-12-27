@@ -1,13 +1,13 @@
 import { useState, useEffect } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Search, Shuffle, ArrowRight, Bookmark } from "lucide-react";
+import { Search, Shuffle, ArrowRight, Bookmark, Mic } from "lucide-react";
 import { studyIndexOptions } from "../../../../../packages/query/client";
 import type { StudyManifest } from "../../../../../packages/contracts/study-read";
 import type { Mode } from "../../../../../packages/contracts/speaking";
 import type { Study } from "../../../../../packages/contracts/study";
 import { shuffled } from "../../lib/course";
 import { ListSkeleton } from "../../components/home-skeleton";
-import { VoiceTabs } from "../speaking/voice-tabs";
+import { SpeakingCatalog } from "../speaking/speaking-catalog";
 import {
   taskTypeLabels,
   taskTypeSchema,
@@ -67,7 +67,7 @@ export default function QuestionList({
     cards[id].questionType ??
     (cards[id].single
       ? "choice"
-      : /^E\d/.test(id)
+      : /^E\d|^Q13(?:-|$)/.test(id)
         ? "speaking"
         : "technical-qa");
   const typeOf = (id: string) =>
@@ -81,6 +81,24 @@ export default function QuestionList({
     () => setVisible(50),
     [page, query, filter, typeFilter, modeFilter, topic, difficulty],
   );
+  if (page === 3) {
+    const dedicated = [...new Set([...phrases, ...all])]
+      .filter((id) => cards[id] && modeOf(id) === "voice")
+      .map((id) => cards[id]);
+    return (
+      <SpeakingCatalog
+        items={dedicated}
+        p={p}
+        ready={ready}
+        query={query}
+        find={find}
+        mode={voiceMode}
+        choose={setVoiceMode}
+        launch={launch}
+        save={save}
+      />
+    );
+  }
   if (!ready && (page === 2 || filter === "收藏" || filter === "已掌握"))
     return progressError ? (
       <section className="region-error">
@@ -95,13 +113,11 @@ export default function QuestionList({
   const matches = (
     page === 2
       ? p.wrong
-      : page === 3
-        ? [...phrases, ...all.filter((i) => !phrases.includes(i))]
-        : filter === "收藏"
-          ? p.saved
-          : filter === "重点 20"
-            ? priority
-            : all
+      : filter === "收藏"
+        ? p.saved
+        : filter === "重点 20"
+          ? priority
+          : all
   )
     .filter((i) => !!cards[i])
     .filter(
@@ -154,7 +170,7 @@ export default function QuestionList({
             ? "答对后，这道题会自动移出错题本。"
             : "选一道题录音，回听自己的回答，或提交给 AI 教练。"}
       </p>
-      {page === 3 && <VoiceTabs mode={voiceMode} choose={setVoiceMode} />}
+
       <label className="search">
         <Search />
         <input
@@ -241,9 +257,7 @@ export default function QuestionList({
           <button
             className="link"
             disabled={!ready}
-            onClick={() =>
-              launch(shuffled(filtered).slice(0, 5), nav[page], page === 3)
-            }
+            onClick={() => launch(shuffled(filtered).slice(0, 5), nav[page])}
           >
             <Shuffle size={18} /> 随机练习
           </button>
@@ -270,15 +284,28 @@ export default function QuestionList({
         <div key={id} className="item">
           <button
             disabled={!ready}
-            onClick={() => launch([id], cards[id].title, page === 3)}
+            onClick={() => launch([id], cards[id].title)}
           >
             <small>
               {id} · {cards[id].p} · {taskTypeLabels[typeOf(id)]} ·{" "}
-              {answerModeLabels[page === 3 ? "voice" : modeOf(id)]}{" "}
+              {answerModeLabels[modeOf(id)]}{" "}
               {p.done.includes(id) ? " · ✓ 已掌握" : ""}
             </small>
             <b>{cards[id].title}</b>
           </button>
+          {page === 1 && modeOf(id) !== "voice" && (
+            <button
+              title="口述练习"
+              aria-label={"口述练习 " + id}
+              disabled={!ready}
+              onClick={() => {
+                setVoiceMode("interview");
+                launch([id], cards[id].title, true);
+              }}
+            >
+              <Mic size={19} />
+            </button>
+          )}
           <button disabled={!ready} aria-label="收藏" onClick={() => save(id)}>
             <Bookmark
               size={21}

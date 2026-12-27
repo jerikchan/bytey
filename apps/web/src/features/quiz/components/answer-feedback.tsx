@@ -78,6 +78,39 @@ export function AnswerFeedback({
           <Verification code={q.code} kind={q.verification} />
         </Region>
       )}
+      {oral && q.speaking && (
+        <section className="feedback-section speaking-reference">
+          <h3>核心词汇</h3>
+          <ul className="speaking-vocabulary">
+            {q.speaking.vocabulary.map((word) => (
+              <li key={word}>
+                <button
+                  className="link"
+                  disabled={busy}
+                  onClick={() => play(word)}
+                  lang="en"
+                >
+                  <Volume2 size={14} />
+                  {word}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <details>
+            <summary>可接受的其他回答方向</summary>
+            <ul>
+              {q.speaking.alternatives.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ul>
+          </details>
+          {q.speaking.category === "experience" && (
+            <p className="voice-note">
+              英文参考是虚构场景的示范；请使用自己的真实经历和证据。
+            </p>
+          )}
+        </section>
+      )}
       {q.say && (
         <details className="spoken" open={oral}>
           <summary>英文参考回答</summary>

@@ -4,6 +4,7 @@ import {
   queryClient,
   questionOptions,
 } from "../../../../../packages/query/client";
+import { repeatReference } from "../../../../../packages/contracts/speaking-question";
 import { play } from "../../lib/course";
 import { Region, ManifestGate } from "../../components/region";
 import { PhraseSkeleton } from "../../components/home-skeleton";
@@ -57,10 +58,13 @@ function Phrase({
           <RefreshCw size={18} />
         </button>
       </div>
-      <p>{phrase.say}</p>
+      <p>{repeatReference(phrase)}</p>
       <div className="row">
         <span>{phrase.title}</span>
-        <button aria-label="朗读例句" onClick={() => play(phrase.say)}>
+        <button
+          aria-label="朗读例句"
+          onClick={() => play(repeatReference(phrase))}
+        >
           <Volume2 size={22} />
         </button>
       </div>

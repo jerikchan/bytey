@@ -1,3 +1,4 @@
+import type { SpeakingCategory } from "./speaking-question";
 import type { Course } from "./bank";
 import type { Entry } from "./contracts";
 // Public study read models. Publishing and AI exports still use Library.
@@ -19,6 +20,8 @@ export type StudyQuestionSummary = Pick<
   | "difficulty"
 > & {
   single: boolean;
+  speakingCategory?: SpeakingCategory;
+  speakingSeconds?: number;
 };
 export type StudyIndex = { revision: number; items: StudyQuestionSummary[] };
 export const studyQuestionBatchSize = 40;

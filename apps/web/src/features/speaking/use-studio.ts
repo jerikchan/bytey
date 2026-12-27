@@ -14,6 +14,7 @@ import {
 } from "./recorder";
 import { rpc, api, queryClient } from "../../../../../packages/query/client";
 import type { Props } from "./types";
+import { repeatReference } from "../../../../../packages/contracts/speaking-question";
 import { grade } from "./voice-utils";
 const emptyBars = () => Array.from({ length: 45 }, () => 0);
 export function useStudio({
@@ -101,7 +102,9 @@ export function useStudio({
   const old =
     current &&
     history?.items.find(
-      (t) => t.created < current.created && grade(t, q.say) !== undefined,
+      (t) =>
+        t.created < current.created &&
+        grade(t, repeatReference(q)) !== undefined,
     );
   const completed = current?.mode === "repeat" || !!current?.report;
   const reviewing = !!selected && selected.take !== clip?.take;

@@ -8,6 +8,7 @@ import {
   verificationSchema,
   feedbackSchema,
 } from "./question";
+import { speakingQuestionSchema } from "./speaking-question";
 export const idSchema = z.string().regex(/^[A-Z][A-Z0-9-]{1,23}$/);
 const day = z.string().regex(/^20\d\d-([1-9]|1[012])-([1-9]|[12]\d|3[01])$/);
 const count = z.int().min(0).max(1000000);
@@ -58,6 +59,7 @@ export const cardSchema = z.object({
   topics: z.array(required.max(80)).max(8).optional(),
   verification: verificationSchema.optional(),
   feedback: feedbackSchema.optional(),
+  speaking: speakingQuestionSchema.optional(),
   options: z
     .array(required.max(500))
     .min(2)

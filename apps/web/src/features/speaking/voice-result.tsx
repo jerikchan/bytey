@@ -4,6 +4,7 @@ import {
   stats,
   type Attempt,
 } from "../../../../../packages/contracts/speaking";
+import { speakingWeights } from "../../../../../packages/contracts/speaking-question";
 import type { Listen } from "./types";
 const labels = {
   technical: "技术与任务",
@@ -76,10 +77,38 @@ export function Result({
       )}
       {r && (
         <>
+          {r.rubric && (
+            <section className="rubric-result">
+              <h3>回答要点覆盖</h3>
+              <ul>
+                {r.rubric.points.map((p, i) => (
+                  <li key={i}>
+                    <span className={"rubric-status " + p.status}>
+                      {p.status === "met"
+                        ? "已覆盖"
+                        : p.status === "partial"
+                          ? "部分"
+                          : "缺失"}
+                    </span>
+                    <span>{p.criterion}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="voice-note">
+                AI 根据转写语义评估，正确的不同表达同样有效。内容覆盖占总分{" "}
+                {speakingWeights[r.rubric.category].technical}%。
+              </p>
+            </section>
+          )}
           <div className="score-lines">
             {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
               <div key={k}>
-                <span>{labels[k]}</span>
+                <span>
+                  {k === "technical" && r.rubric ? "内容覆盖" : labels[k]}
+                  {r.rubric
+                    ? " · " + speakingWeights[r.rubric.category][k] + "%"
+                    : ""}
+                </span>
                 <i>
                   <i style={{ width: r.scores[k] + "%" }} />
                 </i>
