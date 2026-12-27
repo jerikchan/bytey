@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { local } from "./local.ts";
 import { library } from "../apps/api/modules/study/repository.ts";
+import { vocabularyDraft } from "../packages/database/vocabulary-draft.ts";
 import { plan, statements } from "../packages/contracts/bank.ts";
 import { uxDraft } from "../packages/database/ux-draft.ts";
 import { unslopDraft } from "../packages/database/unslop-draft.ts";
@@ -298,6 +299,74 @@ try {
     "mock inference: point coverage overrides model's raw score, category weights, invalid response/retry, old attempts, repeat isolation OK",
   );
 
+  const enrichedPlan = plan(current, vocabularyDraft(current));
+  assert.equal(enrichedPlan.diff.length, 51);
+  assert.equal(enrichedPlan.diff.filter((x) => x.reset).length, 0);
+  await publish(enrichedPlan);
+  const enriched = await library(db, 5);
+  assert.equal(enriched.items.length, 232);
+  const allDetails = enriched.items.flatMap(
+    (e) => e.q.speaking?.vocabularyDetails ?? [],
+  );
+  assert.equal(new Set(allDetails.map((d) => d.term)).size, 186);
+  for (const e of enriched.items) {
+    const old = current.items.find((x) => x.q.id === e.q.id);
+    assert.equal(e.epoch, old.epoch);
+    if (!e.q.speaking) {
+      assert.deepEqual(e, old);
+      continue;
+    }
+    const { vocabularyDetails, ...rest } = e.q.speaking;
+    assert.deepEqual(rest, old.q.speaking);
+    assert.deepEqual(
+      vocabularyDetails.map((d) => d.term),
+      rest.vocabulary,
+    );
+    assert(
+      vocabularyDetails.every(
+        (d) =>
+          /^\/[^/]+\/$/.test(d.ipa) &&
+          /[\u4e00-\u9fff]/.test(d.meaning) &&
+          /[\u4e00-\u9fff]/.test(d.exampleZh) &&
+          d.example.length > 10,
+      ),
+    );
+  }
+  assert.deepEqual(await library(db, 4), current);
+  assert.throws(() =>
+    plan(current, {
+      ...vocabularyDraft(current),
+      changes: [
+        {
+          ...vocabularyDraft(current).changes[0],
+          set: {
+            speaking: {
+              ...q.speaking,
+              vocabularyDetails: enriched.items
+                .find((e) => e.q.id === "E01")
+                .q.speaking.vocabularyDetails.toReversed(),
+            },
+          },
+        },
+      ],
+    }),
+  );
+  const newHistory = await rpc.speaking.history({
+    member,
+    qid: "E01",
+    version: 5,
+    mode: "interview",
+  });
+  assert.equal(newHistory.items.length, 2);
+  assert(newHistory.items.every((x) => x.version === 4));
+  const detail = await pub.study.questions({ release: 5, ids: ["E01"] });
+  assert.deepEqual(detail.items[0].voiceVersions, [4]);
+  const index = await pub.study.index({ release: 5 });
+  assert(index.items.every((e) => !("speaking" in e)));
+  console.log(
+    "v3.3.1 editorial revision, validation, 186 terms, epoch and old voice history compatibility OK",
+  );
+
   browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN || (await chrome.executablePath()),
     args: ["--no-sandbox"],
@@ -306,6 +375,17 @@ try {
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
+  });
+  await page.addInitScript(() => {
+    window.__spoken = [];
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        cancel() {},
+        speak(u) {
+          window.__spoken.push(u.text);
+        },
+      },
+    });
   });
   page.setDefaultTimeout(12000);
   const errors = [];
@@ -338,6 +418,34 @@ try {
   await click("面试回答");
   await click("查看参考答案");
   await page.getByText("核心词汇", { exact: true }).waitFor();
+  const vocab = page.locator(".vocab-entry").first();
+  await vocab.waitFor();
+  assert.match(await vocab.locator(".vocab-ipa").textContent(), /^\/.+\/$/);
+  assert.match(
+    await vocab.locator(".vocab-meaning").textContent(),
+    /[\u4e00-\u9fff]/,
+  );
+  assert.match(
+    await vocab.locator(".vocab-translation").textContent(),
+    /[\u4e00-\u9fff]/,
+  );
+  await vocab.getByRole("button", { name: /朗读词汇/ }).click();
+  await vocab.getByRole("button", { name: /朗读例句/ }).click();
+  assert.equal((await page.evaluate(() => window.__spoken)).length, 2);
+  assert.equal(
+    await page.getByText("自主整理的练习", { exact: true }).count(),
+    0,
+  );
+  assert.equal(await page.getByText("模拟练习", { exact: true }).count(), 0);
+  const gap = await page
+    .locator(".spoken")
+    .evaluate(
+      (el) =>
+        el.nextElementSibling.getBoundingClientRect().top -
+        el.getBoundingClientRect().bottom,
+    );
+  assert(gap >= 14, "English answer spacing: " + gap);
+  assert((await page.locator(".reference-sources a").count()) > 0);
   await page.screenshot({ path: "/tmp/bytey33-voice.png", fullPage: true });
   await click("退出练习");
   await click("全部题库");

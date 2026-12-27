@@ -77,6 +77,7 @@ export const entrySchema = z.object({
   version: z.int().nonnegative(),
   epoch: z.int().positive().optional(),
   slot: z.int().nonnegative(),
+  voiceVersions: z.array(z.int().positive()).optional(),
   q: cardSchema,
 });
 export type Entry = z.infer<typeof entrySchema>;

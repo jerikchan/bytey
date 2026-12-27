@@ -185,6 +185,7 @@ export default function Quiz({
             qid={id}
             q={q}
             version={entry.version}
+            voiceVersions={entry.voiceVersions}
             listen={play}
             onBusy={setSpeaking}
           />

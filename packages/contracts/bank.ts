@@ -72,6 +72,13 @@ export function references(q: Entry["q"]) {
     ...(q.speaking?.keyPoints ?? []),
     ...(q.speaking?.alternatives ?? []),
     ...(q.speaking?.vocabulary ?? []),
+    ...(q.speaking?.vocabularyDetails ?? []).flatMap((d) => [
+      d.ipa,
+      d.meaning,
+      d.example,
+      d.exampleZh,
+      d.speech,
+    ]),
   ].join(" ");
   return [...new Set(text.match(/\b[NQETX]\d{2,}(?:-V\d+)?\b/g) || [])].filter(
     (x) => x !== q.id,

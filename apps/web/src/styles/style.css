@@ -2334,7 +2334,23 @@ body {
 .rubric-result li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.55}
 .rubric-status{padding:3px 7px;border-radius:7px;white-space:nowrap;font-size:12px;font-weight:800}
 .rubric-status.met{background:#d9f7e8;color:#08794d}.rubric-status.partial{background:#fff3ce;color:#805804}.rubric-status.missing{background:#ffebe8;color:#b3312d}
-.speaking-vocabulary{flex-direction:row;flex-wrap:wrap}.speaking-vocabulary .link{padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.speaking-vocabulary{flex-direction:column;gap:10px}
+.speaking-vocabulary .link{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.vocab-entry{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.vocab-head,.vocab-example{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;min-width:0}
+.vocab-head>div,.vocab-example>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.vocab-head b{display:block;font-size:17px;line-height:1.4}
+.vocab-ipa{display:block;color:#526576;font-size:14px;line-height:1.6;font-weight:500}
+.vocab-audio{background:white;color:#00805b;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0}
+.vocab-audio:disabled{opacity:.5}
+.fb .vocab-meaning{font-size:15px;line-height:1.5;font-weight:650;margin:4px 0 10px}
+.vocab-example{border-top:1px solid var(--line);padding-top:10px}
+.fb .vocab-example p{font-size:14px;line-height:1.6;font-weight:600;margin:0;white-space:normal}
+.fb .vocab-example .vocab-translation{color:#526576;font-weight:500;margin-top:5px}
+.fb .spoken{margin:14px 0 20px;padding:15px 18px;border:0}
+.reference-sources ul{padding-left:20px}
+.reference-sources a{overflow-wrap:anywhere;word-break:break-word;display:block;font-size:14px;line-height:1.6}
+
 .speaking-reference details ul{padding-left:20px;line-height:1.6;font-size:14px}
 
 .item button[title="口述练习"]{color:#008f64;padding:8px;flex:none}.speaking-item button:first-child{min-width:0}.speaking-goal span,.speaking-goal b{line-height:1.5}

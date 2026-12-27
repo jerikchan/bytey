@@ -194,6 +194,14 @@ export function questionIssues(q: CardShape) {
       q.speaking.vocabulary.length
     )
       issues.push("duplicate speaking vocabulary");
+    if (
+      q.speaking.vocabularyDetails &&
+      (q.speaking.vocabularyDetails.length !== q.speaking.vocabulary.length ||
+        q.speaking.vocabularyDetails.some(
+          (d, i) => d.term !== q.speaking!.vocabulary[i],
+        ))
+    )
+      issues.push("vocabularyDetails must match vocabulary terms in order");
     if (q.speaking.repeat.split(/\s+/).length > 32)
       issues.push("shadowing sentence must be at most 32 words");
   }

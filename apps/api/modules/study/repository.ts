@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { compatibleVoiceVersion } from "./voice-versions";
 import type { Library } from "../../../../packages/contracts/bank";
 export const latest = async (db: D1Database) =>
   (await db.prepare("SELECT max(id) n FROM releases").first<number>("n")) || 0;
@@ -91,10 +92,21 @@ export async function studyQuestions(
 ) {
   const rows = await db
     .prepare(
-      "SELECT i.slot,i.version,q.epoch,q.payload FROM release_items i JOIN questions q ON q.id=i.qid AND q.version=i.version WHERE i.release=? AND i.qid IN (SELECT value FROM json_each(?)) ORDER BY i.qid",
+      `SELECT i.slot,i.version,current.epoch,current.payload,
+        CASE WHEN json_type(current.payload,'$.speaking.vocabularyDetails')='array'
+        THEN (SELECT json_group_array(prior.version) FROM questions prior WHERE ${compatibleVoiceVersion})
+        ELSE '[]' END AS voiceVersions
+        FROM release_items i JOIN questions current ON current.id=i.qid AND current.version=i.version
+        WHERE i.release=? AND i.qid IN (SELECT value FROM json_each(?)) ORDER BY i.qid`,
     )
     .bind(revision, JSON.stringify(ids))
-    .all<{ slot: number; version: number; epoch: number; payload: string }>();
+    .all<{
+      slot: number;
+      version: number;
+      epoch: number;
+      payload: string;
+      voiceVersions: string;
+    }>();
   return {
     revision,
     items: rows.results.map((r) => ({
@@ -102,6 +114,9 @@ export async function studyQuestions(
       version: r.version,
       epoch: r.epoch,
       q: JSON.parse(r.payload),
+      ...(r.voiceVersions !== "[]"
+        ? { voiceVersions: JSON.parse(r.voiceVersions) }
+        : {}),
     })) as import("../../../../packages/contracts/contracts").Entry[],
   };
 }

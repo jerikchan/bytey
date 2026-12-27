@@ -14,6 +14,19 @@ export const speakingCategoryLabels: Record<SpeakingCategory, string> = {
   experience: "项目经历",
 };
 const line = z.string().trim().min(1).max(300);
+export const vocabularyDetailSchema = z.strictObject({
+  term: z.string().trim().min(1).max(80),
+  ipa: z
+    .string()
+    .trim()
+    .max(180)
+    .regex(/^\/[^/]+\/$/),
+  meaning: line,
+  example: z.string().trim().min(1).max(400),
+  exampleZh: z.string().trim().min(1).max(400),
+  speech: z.string().trim().min(1).max(120).optional(),
+});
+export type VocabularyDetail = z.infer<typeof vocabularyDetailSchema>;
 export const speakingQuestionSchema = z.strictObject({
   category: speakingCategorySchema,
   seconds: z.int().min(15).max(120),
@@ -22,6 +35,7 @@ export const speakingQuestionSchema = z.strictObject({
   keyPoints: z.array(line).min(2).max(5),
   alternatives: z.array(line).min(1).max(4),
   vocabulary: z.array(z.string().trim().min(1).max(80)).min(2).max(6),
+  vocabularyDetails: z.array(vocabularyDetailSchema).min(2).max(6).optional(),
 });
 export type SpeakingQuestion = z.infer<typeof speakingQuestionSchema>;
 export type SpeakingPoint = {

@@ -21,6 +21,7 @@ export function useStudio({
   qid,
   q,
   version,
+  voiceVersions = [],
   member,
   listen,
   mode,
@@ -28,6 +29,9 @@ export function useStudio({
 }: Props & { mode: Mode }) {
   const owner = member || "guest";
   const key = [owner, qid, version, mode].join(":");
+  const compatibleKeys = voiceVersions.map((v) =>
+    [owner, qid, v, mode].join(":"),
+  );
   const [clip, save] = useState<Clip>(),
     [url, setUrl] = useState(""),
     [task, work] = useState(""),
@@ -73,8 +77,11 @@ export function useStudio({
   }
   useEffect(() => {
     active.current = true;
-    void loadClip(key)
-      .then((c) => {
+    void Promise.all([key, ...compatibleKeys].map(loadClip))
+      .then((clips) => {
+        const c = clips
+          .filter((c): c is Clip => !!c)
+          .sort((a, b) => b.created - a.created)[0];
         if (active.current) save(c);
       })
       .catch(() => note("浏览器未提供本机存储，离开此页后录音将丢失。"))
@@ -143,6 +150,7 @@ export function useStudio({
             if (interrupted) note("录音被中断，已保留录到的部分。");
             try {
               await storeClip(c);
+              await Promise.all(compatibleKeys.map(eraseClip));
             } catch {
               note("本机空间不足，离开前请先完成回听。");
             }
@@ -190,7 +198,7 @@ export function useStudio({
             .transcribe({
               member: member!,
               qid,
-              version,
+              version: Number(clip!.key.split(":").at(-2)),
               mode,
               take: clip!.take,
               pauses: clip!.pauses,
@@ -242,7 +250,7 @@ export function useStudio({
   async function deleteLocal() {
     if (!confirm("删除本题当前模式的本机录音？")) return;
     try {
-      await eraseClip(key);
+      await Promise.all([key, ...compatibleKeys].map(eraseClip));
       save(undefined);
       select();
       note("");

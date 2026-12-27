@@ -4,6 +4,7 @@ import {
   legacyWeights,
   pointScore,
 } from "../../../../packages/contracts/speaking-question";
+import { compatibleVoiceVersion } from "../study/voice-versions";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import type { D1Database } from "@cloudflare/workers-types";
@@ -119,9 +120,13 @@ export async function getHistory(env: Env, user: Identity, input: VoiceFilter) {
     .prepare(
       "SELECT " +
         fields +
-        " FROM speaking_attempts WHERE member=? AND qid=? AND version=? AND mode=? ORDER BY created DESC LIMIT 10",
+        ` FROM speaking_attempts a WHERE member=? AND qid=? AND mode=?
+          AND (version=? OR EXISTS (SELECT 1 FROM questions current JOIN questions prior
+          ON prior.id=a.qid AND prior.version=a.version
+          WHERE current.id=a.qid AND current.version=? AND ${compatibleVoiceVersion}))
+          ORDER BY created DESC LIMIT 10`,
     )
-    .bind(user.id, qid, version, mode)
+    .bind(user.id, qid, mode, version, version)
     .all<Row>();
   const used = await db
     .prepare(
