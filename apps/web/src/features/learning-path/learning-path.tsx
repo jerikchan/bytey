@@ -24,6 +24,13 @@ export function LearningPath(props: Props) {
   return (
     <>
       <CourseHeader {...props} />
+      <button className="karat-entry" onClick={() => goto(1, "Karat 专项")}>
+        <div>
+          <b>Karat 专项训练</b>
+          <span>按面试重点直接练习</span>
+        </div>
+        <ChevronRight size={20} />
+      </button>
       <UnitBanner {...props} />
       <LessonMap {...props} />{" "}
       <button

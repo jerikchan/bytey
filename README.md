@@ -70,13 +70,13 @@ pnpm run test:speaking-bank
 
 新版前端通过以下 oRPC procedure 请求（GET，按 oRPC 协议编码参数）；对应旧 REST 路径仅作为兼容层。所有读接口公开、无登录依赖：
 
-| oRPC procedure（兼容 REST 路径）                                  | 用途                                                                    | 缓存                  |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------- |
-| study.snapshot（oRPC GET） | 完整发布快照（可指定 release；缺省为当前版本），学习端唯一题库数据请求 | 最新 ETag，指定版本 immutable |
-| study.manifest（GET /api/study/manifest）                         | 最新发布版本、课程结构、题号与掌握度 epoch                              | ETag 重新验证         |
-| study.index（GET /api/study/index?release=1）                     | 题号、标题、英文/中文题干、优先级、是否单选及可选题型/标签/难度；进入题库/复习/口语时加载 | 版本化、24h immutable |
-| study.questions（GET /api/study/questions?release=1&ids=N01,N02） | 指定发布版本内完整题目，最多 40 个不同题号；超限 400，未知版本/题目 404 | 版本化、24h immutable |
-| study.catalog（GET /api/catalog）                                 | 轻量发布版本检查，练习期间不切换版本                                    | ETag 重新验证         |
+| oRPC procedure（兼容 REST 路径）                                  | 用途                                                                                      | 缓存                          |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------- |
+| study.snapshot（oRPC GET）                                        | 完整发布快照（可指定 release；缺省为当前版本），学习端唯一题库数据请求                    | 最新 ETag，指定版本 immutable |
+| study.manifest（GET /api/study/manifest）                         | 最新发布版本、课程结构、题号与掌握度 epoch                                                | ETag 重新验证                 |
+| study.index（GET /api/study/index?release=1）                     | 题号、标题、英文/中文题干、优先级、是否单选及可选题型/标签/难度；进入题库/复习/口语时加载 | 版本化、24h immutable         |
+| study.questions（GET /api/study/questions?release=1&ids=N01,N02） | 指定发布版本内完整题目，最多 40 个不同题号；超限 400，未知版本/题目 404                   | 版本化、24h immutable         |
+| study.catalog（GET /api/catalog）                                 | 轻量发布版本检查，练习期间不切换版本                                                      | ETag 重新验证                 |
 
 v3.4 学习端的完整快照包含课程、题目正文、判分 epoch / version 和可兼容口语录音版本，含归档记录以保留历史一致性，列表本地排除归档。索引和题目字典由同一份快照派生，不再分批请求或预取详情；旧 manifest/index/questions 与 REST 接口保留兼容旧客户端。首次没有有效缓存时请求一次最新快照；临时网络/服务故障只重试一次，非临时错误保留手动重试。后续 IndexedDB 读取有效快照，后台轻量 catalog 检查版本，下载候选快照并完整校验后，在非练习、无未同步操作时原子切换。正在作答固定自己的快照；新版本同步失败继续使用旧快照。IndexedDB 不可用时降级为网络及内存，不新增离线写入/冲突合并。公开题库版本单调递增，回滚生成新 release；如果维护人员直接破坏性重置数据库，应同步清理公开快照缓存或更换缓存命名版本。
 
@@ -110,11 +110,12 @@ npx wrangler deploy --config wrangler.production.jsonc
 题目源自个人整理的面试资料。A 类为候选人所述主题，B 类为公开题库题意，C 类为改编，D 类为模拟。练习选项为自编，题目不代表公司确认的逐字原题。
 
 ### v3.3.1 口语词汇与解析 UX
+
 51 道口语题的核心词汇补齐美式 IPA、技术语境中文释义和原创双语例句，支持词汇、例句分别朗读。只有真实引用时显示参考资料；移除无来源的占位区块。词汇补充不改变掌握度，旧录音仅在内容与评分标准完全相同（忽略 vocabularyDetails）且 epoch 相同的情况下兼容。
 
 ### v3.4 学习端快照 UX（仅验收环境）
-常用学习页面和口语 UI 静态导入，组件职责仍分离。原录音存储与题库共用 Dexie 依赖，保留用户主动开启麦克风、转写和评测的异步边界。版本激活保持历史录音兼容并按 epoch 重新计算掌握度；不变更 D1 和题库发布 API。
 
+常用学习页面和口语 UI 静态导入，组件职责仍分离。原录音存储与题库共用 Dexie 依赖，保留用户主动开启麦克风、转写和评测的异步边界。版本激活保持历史录音兼容并按 epoch 重新计算掌握度；不变更 D1 和题库发布 API。
 
 ## v3.5 应用自动更新与登录
 
@@ -128,3 +129,7 @@ npx wrangler deploy --config wrangler.production.jsonc
 - 仅在生产 Worker Secrets 中设置 GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET、GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET；绝不写入 Git、前端或构建环境。配置完整即启用，无需修改源码。Better Auth 负责 OAuth state、回调、账号关联与会话，Hono 限定可用 provider、固定同源跳转与限流。
 - 验收命令：`pnpm test:oauth` 验证 provider 状态、授权 URL、无效回调状态和调用者参数限制；`pnpm test:update` 启动本地浏览器模拟两次静态发布，验证练习中延迟激活、坏版本回退、手动重试。
 - 自动部署：Cloudflare Workers Builds 监听 main，构建运行 pnpm install --frozen-lockfile、pnpm typecheck、pnpm build，部署使用 wrangler.production.jsonc；不执行 D1 迁移或题库发布。
+
+## v3.6 专项练习
+
+Karat 专项从当前不可变快照读取题目和排序（`karat`），共享闯关掌握度。口语入口固定本轮模式；跟读、非口语主答题的额外英文口述写入独立 voice-practice 事件，不改变掌握、错题、XP。关联题通过 `related` 获取真实题干并加入当前轮次。题库第 6 版的确定性变更见 `packages/database/karat-draft.ts`；生产发布须单独验收。

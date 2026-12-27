@@ -31,7 +31,7 @@ export default function StudyPage() {
     goto,
     pop,
     exit,
-    voiceMode,
+    record,
     mark,
     save,
     warn,
@@ -42,7 +42,10 @@ export default function StudyPage() {
       <Region fallback={<QuizSkeleton exit={exit} />} exit={exit}>
         <Quiz
           member={cloud.user?.id}
-          initial={voiceMode}
+          initial={game.voiceMode ?? "interview"}
+          practice={(id, version, mode, ms) =>
+            record({ kind: "voice-practice", id, version, mode, ms })
+          }
           game={game}
           mark={mark}
           exit={exit}

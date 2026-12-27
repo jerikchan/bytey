@@ -1,6 +1,10 @@
 import { BookOpen, CheckCircle2, CircleX, Volume2 } from "lucide-react";
 import type { Entry } from "../../../../../../packages/contracts/contracts";
-import { language } from "../../../../../../packages/contracts/question";
+import {
+  language,
+  taskType,
+  taskTypeLabels,
+} from "../../../../../../packages/contracts/question";
 import { play } from "../../../lib/course";
 import { Region } from "../../../components/region";
 import { VocabularyList } from "./vocabulary-list";
@@ -13,6 +17,10 @@ export function AnswerFeedback({
   correctOptions,
   correct,
   busy,
+  entries,
+  round,
+  archived,
+  queueRelated,
 }: {
   q: Entry["q"];
   oral: boolean;
@@ -20,6 +28,10 @@ export function AnswerFeedback({
   correctOptions: string[];
   correct: boolean;
   busy: boolean;
+  entries: Record<string, Entry>;
+  round: string[];
+  archived: string[];
+  queueRelated?: (id: string) => void;
 }) {
   const selected = chosen.length > 0 && !oral;
   const normalize = (s: string) =>
@@ -112,17 +124,74 @@ export function AnswerFeedback({
           <p>{q.trap}</p>
         </section>
       )}
-      {q.follow && unique(q.follow) && (
+      {q.followUps?.length || (q.follow && unique(q.follow)) ? (
         <details className="feedback-section">
-          <summary>面试追问</summary>
-          <p lang="en">{q.follow}</p>
+          <summary>面试官可能继续问</summary>
+          {q.followUps?.length ? (
+            q.followUps.map((f, i) => (
+              <article key={i} className="follow-up">
+                <p lang={/[\u3400-\u9fff]/.test(f.question) ? "zh" : "en"}>
+                  {f.question}
+                </p>
+                {f.answer && (
+                  <details>
+                    <summary>参考思路</summary>
+                    <p>{f.answer}</p>
+                  </details>
+                )}
+              </article>
+            ))
+          ) : (
+            <p>{q.follow}</p>
+          )}
+        </details>
+      ) : null}
+      {unique(q.extension ?? q.extra) && (
+        <details className="feedback-section">
+          <summary>延伸思考</summary>
+          <p>{q.extension ?? q.extra}</p>
         </details>
       )}
-      {unique(q.extra) && (
-        <details>
-          <summary>变体与补充</summary>
-          <p>{q.extra}</p>
-        </details>
+      {!!q.related?.some((r) => entries[r.id] && !archived.includes(r.id)) && (
+        <section className="related-practice feedback-section">
+          <h3>关联练习</h3>
+          {q.related
+            .filter((r) => entries[r.id] && !archived.includes(r.id))
+            .map((r) => {
+              const linked = entries[r.id].q;
+              return (
+                <article key={r.id} className="related-item">
+                  <small>
+                    {r.id} ·{" "}
+                    {r.relation === "variant"
+                      ? "同考点变式"
+                      : r.relation === "next"
+                        ? "下一阶段"
+                        : "相关考点"}{" "}
+                    · {taskTypeLabels[taskType(linked)]}
+                    {linked.difficulty
+                      ? " · " +
+                        { easy: "简单", medium: "中等", hard: "困难" }[
+                          linked.difficulty
+                        ]
+                      : ""}
+                  </small>
+                  <b>{linked.title}</b>
+                  <p lang="en">{linked.en}</p>
+                  {r.note && <p>{r.note}</p>}
+                  {queueRelated && (
+                    <button
+                      className="link"
+                      disabled={round.includes(r.id)}
+                      onClick={() => queueRelated(r.id)}
+                    >
+                      {round.includes(r.id) ? "已在本轮" : "加入本轮练习"}
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+        </section>
       )}
       {q.solutions.map((s, i) => (
         <details key={i}>

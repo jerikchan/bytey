@@ -30,8 +30,22 @@ POST /api/bank/v1/preview 只生成预览，尚未对用户生效。
   "base": 1,
   "reason": "补全英文题干，明确考察范围",
   "changes": [
-    {"id":"N04","version":1,"impact":"minor","set":{"en":"What are the child's computed color and font size? Explain each value."}},
-    {"id":"N68","version":1,"impact":"minor","set":{"en":"Which value does getComputedStyle return for overflowY on .wrap?"}}
+    {
+      "id": "N04",
+      "version": 1,
+      "impact": "minor",
+      "set": {
+        "en": "What are the child's computed color and font size? Explain each value."
+      }
+    },
+    {
+      "id": "N68",
+      "version": 1,
+      "impact": "minor",
+      "set": {
+        "en": "Which value does getComputedStyle return for overflowY on .wrap?"
+      }
+    }
   ]
 }
 ```
@@ -46,17 +60,17 @@ POST /api/bank/v1/preview 只生成预览，尚未对用户生效。
 
 旧版本仍可读取。新增题使用 taskType + answerMode 两字段（同时提供）；其他字段按需填写。使用 null 清除可选字段。不要用优先级 P0/P1 推断难度。
 
-| 字段 | 语义 |
-| --- | --- |
-| taskType | knowledge、code-reading、coding、debug、system-design（考察内容） |
-| answerMode | single、multiple、text、code、voice（作答方式） |
-| correctIndices | 多选专用，options 原始顺序的零基索引数组（2–3 项，不重复） |
-| questionType | 旧版兼容字段；新题依据两维度渲染和判分 |
-| codeLanguage | html、css、javascript、typescript、jsx、tsx、json、text |
-| difficulty | easy、medium、hard（未审校可省略） |
-| topics | 知识点字符串数组；优先复用已有术语 |
-| verification | html 或 javascript；只允许 code-reading 且代码及语言匹配 |
-| feedback | summary（结论）、steps（分步推导数组）、distractors（每条含 option、reason） |
+| 字段           | 语义                                                                         |
+| -------------- | ---------------------------------------------------------------------------- |
+| taskType       | knowledge、code-reading、coding、debug、system-design（考察内容）            |
+| answerMode     | single、multiple、text、code、voice（作答方式）                              |
+| correctIndices | 多选专用，options 原始顺序的零基索引数组（2–3 项，不重复）                   |
+| questionType   | 旧版兼容字段；新题依据两维度渲染和判分                                       |
+| codeLanguage   | html、css、javascript、typescript、jsx、tsx、json、text                      |
+| difficulty     | easy、medium、hard（未审校可省略）                                           |
+| topics         | 知识点字符串数组；优先复用已有术语                                           |
+| verification   | html 或 javascript；只允许 code-reading 且代码及语言匹配                     |
+| feedback       | summary（结论）、steps（分步推导数组）、distractors（每条含 option、reason） |
 
 single 和 multiple 必须有 options；text、code、voice 不允许 options。text/code 对照答案自评，voice 走录音/自评。切换作答模式或改正确项会要求重练。解析中的 distractors.option 必须准确匹配一个错误选项，不允许引用正确选项或重复。代码阅读的 verification 仅用于审校过的自包含片段：HTML 禁脚本和外部资源；JS 无 DOM/网络，捕获约 650ms 内的 console 输出并超时终止。不要把浏览器依赖、React、长耗时或任意用户输入标为可运行。预览并非自动判题；技术正确性必须独立验证。
 
@@ -88,7 +102,7 @@ single 和 multiple 必须有 options；text、code、voice 不允许 options。
 只有确认差异符合用户授权且 operation 为 publish，才能 POST /api/bank/v1/publish，提交预览返回的 base 和 previewId。禁止自动发布到生产。
 
 ```json
-{"base":1,"previewId":"00000000-0000-4000-8000-000000000000"}
+{ "base": 1, "previewId": "00000000-0000-4000-8000-000000000000" }
 ```
 
 成功后记录 revision，再读取 export，比对题目版本、引用关系与所改字段。网络中断请先检查 releases 和当前内容，避免重复发布。题库对外公开，不得写入隐私或未授权资料。
@@ -98,7 +112,7 @@ single 和 multiple 必须有 options；text、code、voice 不允许 options。
 先读取 releases。回滚会把整套题库和课程恢复到目标快照，包括其他人的修改。若存在后续无关修改，先说明影响，优先制作反向字段补丁。POST /api/bank/v1/preview 示例：
 
 ```json
-{"base":2,"target":1,"reason":"撤回上批修改"}
+{ "base": 2, "target": 1, "reason": "撤回上批修改" }
 ```
 
 检查 operation 为 rollback 且目标和范围准确，再 POST /api/bank/v1/rollback，格式与发布相同，传此次回滚预览的 base 和 previewId。结果是一个新发布版本，历史答题和原有发布记录均保留。
@@ -108,4 +122,12 @@ single 和 multiple 必须有 options；text、code、voice 不允许 options。
 401 表示令牌缺失、过期或撤销。403 表示权限或环境不符。409 表示版本冲突、预览失效或动作不符，需拉取新快照，核对并重新预览。413 表示超出批次限制。422 需按字段错误修复。遇到 5xx 先核对发布记录。不要盲目重试写操作。
 
 ### v3.3.1 核心词汇
+
 可选 speaking.vocabularyDetails（数组，2–6 项，与 vocabulary 完全同序同词）。每项包含 term、ipa（美式 IPA，如 /ˌriːprəˈduːs/）、meaning（中文技术语境释义）、example（原创英文场景例句）、exampleZh（中文例句译文）、可选 speech（代码/缩写的朗读文本）。已有详细词汇的题目修改词汇时需同步更新明细。仅改明细使用 minor，不重置掌握度；历史录音仅在其他题目内容完全一致且 epoch 相同的情况下兼容。没有真实资料链接时不显示来源占位。
+
+## v3.6 专项训练和关联题
+
+- `karat`：可选对象，含 `groups`（数组，每项 `{id,rank}`，同组按正整数 rank 排序）与 `evidence`（personal-feedback / source-aligned / practice）。组 ID：html-css、native-js、react、debug、communication、projects。只标注有实际关联的题；personal-feedback 表示与个人反馈考点关联，并非已验证官方原题。重点 20 仍由 course.priority 定义。
+- `related`：数组，每项 `{id,relation,note?}`，relation 为 variant / related / next。ID 必须存在、不能指向本题或重复。关联题标题和题干由快照实时读取；不需要复制。用户可以将关联题加入当前答题轮次。
+- `followUps`：数组，每项 `{question,answer?}`。追问与答案提示分别填写；没有可靠思路就省略 answer。 `extension` 放真正的延伸说明，空字符串表示不显示旧 extra。旧 follow/extra 保留供旧客户端读取。新字段不替代主答案。
+- 只调整这些元数据或文档难度而不改变被考察内容，使用 minor。避免把私人项目经历、未授权面试材料或个人信息发布到公开题库。跟读、技术题附加口述只统计练习，不授予技术掌握度。

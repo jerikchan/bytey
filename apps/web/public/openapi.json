@@ -440,6 +440,139 @@
                         }
                       ]
                     },
+                    "karat": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "groups": {
+                              "minItems": 1,
+                              "maxItems": 6,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "enum": [
+                                      "html-css",
+                                      "native-js",
+                                      "react",
+                                      "debug",
+                                      "communication",
+                                      "projects"
+                                    ]
+                                  },
+                                  "rank": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "rank"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "evidence": {
+                              "type": "string",
+                              "enum": [
+                                "personal-feedback",
+                                "source-aligned",
+                                "practice"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "groups",
+                            "evidence"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "related": {
+                      "anyOf": [
+                        {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[A-Z][A-Z0-9-]{1,23}$"
+                              },
+                              "relation": {
+                                "type": "string",
+                                "enum": [
+                                  "variant",
+                                  "related",
+                                  "next"
+                                ]
+                              },
+                              "note": {
+                                "type": "string",
+                                "maxLength": 300
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "relation"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "followUps": {
+                      "anyOf": [
+                        {
+                          "maxItems": 6,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "question": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 4000
+                              },
+                              "answer": {
+                                "type": "string",
+                                "maxLength": 4000
+                              }
+                            },
+                            "required": [
+                              "question"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "extension": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "options": {
                       "anyOf": [
                         {
@@ -872,6 +1005,111 @@
               "vocabulary"
             ],
             "additionalProperties": false
+          },
+          "karat": {
+            "type": "object",
+            "properties": {
+              "groups": {
+                "minItems": 1,
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "html-css",
+                        "native-js",
+                        "react",
+                        "debug",
+                        "communication",
+                        "projects"
+                      ]
+                    },
+                    "rank": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "rank"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "evidence": {
+                "type": "string",
+                "enum": [
+                  "personal-feedback",
+                  "source-aligned",
+                  "practice"
+                ]
+              }
+            },
+            "required": [
+              "groups",
+              "evidence"
+            ],
+            "additionalProperties": false
+          },
+          "related": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9-]{1,23}$"
+                },
+                "relation": {
+                  "type": "string",
+                  "enum": [
+                    "variant",
+                    "related",
+                    "next"
+                  ]
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "id",
+                "relation"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "followUps": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                },
+                "answer": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "question"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "extension": {
+            "type": "string",
+            "maxLength": 4000
           },
           "options": {
             "minItems": 2,

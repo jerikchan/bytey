@@ -19,7 +19,7 @@ export function VoiceTabs({
           onClick={() => choose(m)}
         >
           {m === "interview" ? <Mic size={17} /> : <AudioLines size={17} />}
-          {m === "interview" ? "面试回答" : "听句跟读"}
+          {m === "interview" ? "面试回答" : "听说跟读"}
         </button>
       ))}
     </div>

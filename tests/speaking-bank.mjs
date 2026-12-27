@@ -397,7 +397,7 @@ try {
   await click("英语口语");
   await page.getByText("共 51 题", { exact: true }).waitFor();
   assert.equal(await page.locator(".speaking-item").count(), 51);
-  await page.getByRole("button", { name: "技术问答 21" }).click();
+  await page.getByRole("button", { name: "技术表达 21" }).click();
   await page.getByText("共 21 题", { exact: true }).waitFor();
   await page.getByLabel("搜索口语题").fill("X212");
   await page.getByText("共 1 题", { exact: true }).waitFor();
@@ -411,11 +411,15 @@ try {
     1,
   );
   assert.equal(await page.getByText("核心词汇", { exact: true }).count(), 0);
-  await click("听句跟读");
+  await click("退出练习");
+  await click("听说跟读");
+  await page.locator(".speaking-item button").first().click();
   const ref = (await library(db, 4)).items.find((e) => e.q.id === "X212").q
     .speaking.repeat;
   assert.equal(await page.locator(".listen-card p").textContent(), ref);
+  await click("退出练习");
   await click("面试回答");
+  await page.locator(".speaking-item button").first().click();
   await click("查看参考答案");
   await page.getByText("核心词汇", { exact: true }).waitFor();
   const vocab = page.locator(".vocab-entry").first();

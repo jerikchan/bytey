@@ -9,6 +9,14 @@ import { useStudy } from "../features/progress/use-study";
 import { initialSocialFailure } from "../../../../packages/query/auth";
 import { useInstall } from "./use-install";
 export function useStudyPage() {
+  const [karatGroup, setKaratGroup] = useState<
+    import("../../../../packages/contracts/karat").KaratGroup | "focus" | "mock"
+  >("focus");
+  const [oralCategory, setOralCategory] = useState<
+    | import("../../../../packages/contracts/speaking-question").SpeakingCategory
+    | ""
+  >("");
+  const [oralTopic, setOralTopic] = useState("");
   const [voiceMode, setVoiceMode] = useState<Mode>("interview");
   const { tab: page } = useSearch({ strict: false }) as { tab: number };
   const navigate = useNavigate();
@@ -53,11 +61,20 @@ export function useStudyPage() {
   function goto(i: number, f = "全部") {
     void navigate({ to: "/", search: { tab: i } });
     find("");
+    if (i === 3) {
+      setOralCategory("");
+      setOralTopic("");
+    }
     select(f);
     pop("");
     window.scrollTo(0, 0);
   }
-  function launch(ids: string[], name: string, oral = false) {
+  function launch(
+    ids: string[],
+    name: string,
+    oral = false,
+    mode: Mode = "interview",
+  ) {
     if (!ready || !manifest || !model) return;
     if (!ids.length || ids.some((id) => !model.entries[id])) return;
     window.speechSynthesis?.cancel();
@@ -68,6 +85,7 @@ export function useStudyPage() {
       revision: manifest.revision,
       name,
       oral,
+      voiceMode: mode,
     });
     pop("");
     window.scrollTo(0, 0);
@@ -115,6 +133,12 @@ export function useStudyPage() {
   };
   return {
     installState,
+    karatGroup,
+    setKaratGroup,
+    oralCategory,
+    setOralCategory,
+    oralTopic,
+    setOralTopic,
     voiceMode,
     setVoiceMode,
     page,

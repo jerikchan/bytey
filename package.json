@@ -1,7 +1,7 @@
 {
   "name": "bytey",
-  "version": "3.5.0",
-  "description": "Bytey \u5c0f\u5b57\u8282 \u2014 A little smarter, byte by byte.",
+  "version": "3.6.0",
+  "description": "Bytey 小字节 — A little smarter, byte by byte.",
   "scripts": {
     "dev": "node --import tsx scripts/dev.mjs",
     "build": "node --import tsx scripts/openapi.ts && turbo run build && node make-sw.mjs && node scripts/check.mjs",
@@ -14,7 +14,8 @@
     "test:speaking-bank": "node --import tsx tests/speaking-bank.mjs",
     "test:snapshot": "node --import tsx tests/snapshot.mjs",
     "test:update": "node --import tsx tests/update.mjs",
-    "test:oauth": "node --import tsx tests/oauth.mjs"
+    "test:oauth": "node --import tsx tests/oauth.mjs",
+    "test:karat": "node --import tsx tests/karat.mjs"
   },
   "keywords": [],
   "author": "",

@@ -64,11 +64,13 @@ export const progressRouter = {
       return true;
     });
     if (!pending.length) return { p, rev: current.rev };
-    const answers = pending.filter((e) => e.kind === "answer");
+    const answers = pending.filter(
+      (e) => e.kind === "answer" || e.kind === "voice-practice",
+    );
     const lookup = answers.length
       ? await db
           .prepare(
-            "SELECT q.id,q.version,q.epoch,json_extract(q.payload,'$.options') opts,json_extract(q.payload,'$.answerMode') answerMode,json_extract(q.payload,'$.correctIndices') correctIndices FROM questions q JOIN json_each(?) j ON q.id=json_extract(j.value,'$.id') AND q.version=json_extract(j.value,'$.version')",
+            "SELECT q.id,q.version,q.epoch,json_extract(q.payload,'$.options') opts,json_extract(q.payload,'$.answerMode') answerMode,json_extract(q.payload,'$.questionType') questionType,json_extract(q.payload,'$.correctIndices') correctIndices FROM questions q JOIN json_each(?) j ON q.id=json_extract(j.value,'$.id') AND q.version=json_extract(j.value,'$.version')",
           )
           .bind(JSON.stringify(answers))
           .all<{
@@ -78,15 +80,25 @@ export const progressRouter = {
             opts: string | null;
             answerMode: string | null;
             correctIndices: string | null;
+            questionType: string | null;
           }>()
       : null;
     const inserts: ReturnType<D1Database["prepare"]>[] = [];
-    for (const e of pending) {
+    for (let e of pending) {
       e.at = Math.min(Date.now(), e.at);
       let epoch = 1;
+      if (e.kind === "voice-practice") {
+        const { id, version } = e;
+        if (
+          !lookup?.results.some((x) => x.id === id && x.version === version) ||
+          !epochs[id]
+        )
+          return bad();
+      }
       if (e.kind === "answer") {
+        const { id, version } = e;
         const row = lookup?.results.find(
-          (x) => x.id === e.id && x.version === e.version,
+          (x) => x.id === id && x.version === version,
         );
         if (!row) return bad();
         epoch = row.epoch;
@@ -111,6 +123,22 @@ export const progressRouter = {
           e.ok = sameSelection(e.choices, JSON.parse(row.correctIndices));
         } else if (method === "voice") {
           if (!e.oral || e.choice !== -1) return bad();
+          const primary = row.answerMode
+            ? row.answerMode === "voice"
+            : row.questionType
+              ? row.questionType === "speaking"
+              : /^E\d|^Q13(?:-|$)/.test(e.id);
+          if (!primary)
+            e = {
+              kind: "voice-practice",
+              id: e.id,
+              version: e.version,
+              mode: "interview",
+              ms: e.ms,
+              key: e.key,
+              at: e.at,
+              day: e.day,
+            };
         } else if (method === "self") {
           if (e.oral || e.choice !== -1 || row.opts) return bad();
         } else {

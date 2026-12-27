@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Bookmark, Search, Shuffle } from "lucide-react";
 import type { StudyQuestionSummary } from "../../../../../packages/contracts/study-read";
 import type { Study } from "../../../../../packages/contracts/study";
@@ -32,7 +31,15 @@ export function SpeakingCatalog({
   choose,
   launch,
   save,
+  category,
+  setCategory,
+  topic,
+  setTopic,
 }: {
+  category: SpeakingCategory | "";
+  setCategory: (c: SpeakingCategory | "") => void;
+  topic: string;
+  setTopic: (t: string) => void;
   items: StudyQuestionSummary[];
   p: Study;
   ready: boolean;
@@ -40,15 +47,30 @@ export function SpeakingCatalog({
   find: (s: string) => void;
   mode: Mode;
   choose: (m: Mode) => void;
-  launch: (ids: string[], name: string, oral?: boolean) => void;
+  launch: (ids: string[], name: string, oral?: boolean, mode?: Mode) => void;
   save: (id: string) => void;
 }) {
-  const [category, setCategory] = useState<SpeakingCategory | "">("");
+  const technicalTopics = [
+    ...new Set(
+      items
+        .filter((q) => categoryOf(q) === "technical")
+        .flatMap((q) => q.topics ?? [])
+        .filter((t) => t !== "English interview"),
+    ),
+  ].sort();
   const term = query.trim().toLowerCase();
   const filtered = items.filter(
     (q) =>
       (!category || categoryOf(q) === category) &&
-      [q.id, q.title, q.en, q.zh, ...(q.topics ?? [])]
+      (!topic || q.topics?.includes(topic)) &&
+      (mode !== "repeat" || !!q.speakingRepeat) &&
+      [
+        q.id,
+        q.title,
+        mode === "repeat" ? q.speakingRepeat : q.en,
+        q.zh,
+        ...(q.topics ?? []),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(term),
@@ -67,20 +89,43 @@ export function SpeakingCatalog({
           : "练习短句的听辨与复述，转写匹配度不代表发音评分。"}
       </p>
       <div className="speaking-categories" role="group" aria-label="口语分类">
-        <button aria-pressed={category === ""} onClick={() => setCategory("")}>
+        <button
+          aria-pressed={category === ""}
+          onClick={() => {
+            setCategory("");
+            setTopic("");
+          }}
+        >
           全部 <span>{items.length}</span>
         </button>
         {speakingCategorySchema.options.map((c) => (
           <button
             key={c}
             aria-pressed={category === c}
-            onClick={() => setCategory(c)}
+            onClick={() => {
+              setCategory(c);
+              setTopic("");
+            }}
           >
             {speakingCategoryLabels[c]}{" "}
             <span>{items.filter((q) => categoryOf(q) === c).length}</span>
           </button>
         ))}
       </div>
+      {category === "technical" && (
+        <div className="question-type-filter">
+          <select
+            aria-label="技术知识点"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+          >
+            <option value="">全部技术知识点</option>
+            {technicalTopics.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </div>
+      )}
       <label className="search">
         <Search />
         <input
@@ -103,6 +148,7 @@ export function SpeakingCatalog({
                   .map((q) => q.id),
                 category ? speakingCategoryLabels[category] : "英语口语",
                 true,
+                mode,
               )
             }
           >
@@ -118,6 +164,7 @@ export function SpeakingCatalog({
             onClick={() => {
               find("");
               setCategory("");
+              setTopic("");
             }}
           >
             清除筛选
@@ -128,7 +175,14 @@ export function SpeakingCatalog({
         <article className="item speaking-item" key={q.id}>
           <button
             disabled={!ready}
-            onClick={() => launch([q.id], q.title, true)}
+            onClick={() =>
+              launch(
+                [q.id],
+                mode === "repeat" ? "听说跟读" : q.title,
+                true,
+                mode,
+              )
+            }
           >
             <small>
               {q.id} · {speakingCategoryLabels[categoryOf(q)]}
@@ -137,9 +191,20 @@ export function SpeakingCatalog({
                 : mode === "repeat"
                   ? " · 短句"
                   : ""}
-              {p.done.includes(q.id) ? " · ✓ 已掌握" : ""}
+              {mode === "interview"
+                ? p.done.includes(q.id)
+                  ? " · ✓ 已掌握"
+                  : ""
+                : p.voicePractice?.[q.id]?.repeat
+                  ? " · 已跟读 " + p.voicePractice[q.id].repeat + " 次"
+                  : ""}
             </small>
             <b>{q.title}</b>
+            {mode === "repeat" && (
+              <span className="speaking-preview" lang="en">
+                {q.speakingRepeat}
+              </span>
+            )}
             {mode === "interview" && (
               <span className="speaking-preview" lang="en">
                 {q.en}

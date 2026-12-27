@@ -10,6 +10,10 @@ export type Memory = {
 export type Study = Progress & {
   review?: Record<string, Memory>;
   clocks?: Record<string, number>;
+  voicePractice?: Record<
+    string,
+    { repeat: number; interview: number; at: number }
+  >;
 };
 export type Action =
   | {
@@ -21,6 +25,13 @@ export type Action =
       oral: boolean;
       method?: "choice" | "multiple" | "self" | "voice";
       choices?: number[];
+      ms: number;
+    }
+  | {
+      kind: "voice-practice";
+      id: string;
+      version: number;
+      mode: "repeat" | "interview";
       ms: number;
     }
   | { kind: "save"; id: string; on: boolean }
@@ -35,6 +46,21 @@ export function apply(p: Study, e: Change, epoch = 1): Study {
   const day = p.days[e.day] || { xp: 0, n: 0, voice: 0 };
   const key = e.kind === "save" ? "save:" + e.id : e.kind;
   const current = (p.clocks?.[key] || 0) <= e.at;
+  if (e.kind === "voice-practice") {
+    const old = p.voicePractice?.[e.id] ?? { repeat: 0, interview: 0, at: 0 };
+    return {
+      ...p,
+      voicePractice: {
+        ...p.voicePractice,
+        [e.id]: {
+          ...old,
+          [e.mode]: old[e.mode] + 1,
+          at: Math.max(old.at, e.at),
+        },
+      },
+      days: { ...p.days, [e.day]: { ...day, voice: day.voice + 1 } },
+    };
+  }
   if (e.kind === "answer") {
     const before = p.review?.[e.id];
     const latest = !before || before.at <= e.at;

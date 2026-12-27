@@ -43,11 +43,13 @@ export const publicContract = {
                 answerMode: true,
                 topics: true,
                 difficulty: true,
+                karat: true,
               })
               .extend({
                 single: z.boolean(),
                 speakingCategory: speakingCategorySchema.optional(),
                 speakingSeconds: z.int().min(15).max(120).optional(),
+                speakingRepeat: z.string().optional(),
               }),
           ),
         }),

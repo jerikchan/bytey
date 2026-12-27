@@ -9,6 +9,7 @@ export type Game = {
   revision: number;
   name: string;
   oral: boolean;
+  voiceMode?: import("../../../../packages/contracts/speaking").Mode;
 };
 export const sources: Record<string, string> = {
   A: "候选人回忆 · 示例重建",

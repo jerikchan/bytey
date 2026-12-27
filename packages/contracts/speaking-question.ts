@@ -9,8 +9,8 @@ export const speakingCategorySchema = z.enum([
 export type SpeakingCategory = z.infer<typeof speakingCategorySchema>;
 export const speakingCategoryLabels: Record<SpeakingCategory, string> = {
   communication: "面试沟通",
-  technical: "技术问答",
-  scenario: "场景分析",
+  technical: "技术表达",
+  scenario: "场景与排错",
   experience: "项目经历",
 };
 const line = z.string().trim().min(1).max(300);

@@ -2319,43 +2319,341 @@ body {
   }
 }
 
-.answer-text{white-space:pre-line;overflow-wrap:anywhere}
-.question-type-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
-.quiz h1:focus-visible{outline:2px solid currentColor;outline-offset:4px}
-.spoken summary{cursor:pointer;font-weight:800}
+.answer-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.question-type-filter {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.quiz h1:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.spoken summary {
+  cursor: pointer;
+  font-weight: 800;
+}
 
-.speaking-categories{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
-.speaking-categories button{padding:9px 12px;border:1px solid var(--line);border-radius:12px;font-weight:750;background:white;color:var(--dark);font-size:14px}
-.speaking-categories button[aria-pressed=true]{background:#e6fbf1;border-color:#00b986;color:#007857}
-.speaking-categories button span{font-size:12px;margin-left:3px;color:inherit}
-.speaking-preview{display:block;color:#526576;font-size:13px;font-weight:500;margin-top:6px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.speaking-goal{display:flex;justify-content:space-between;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin:8px 0;color:var(--dark);font-size:14px}
-.rubric-result ul,.speaking-vocabulary{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:8px}
-.rubric-result li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.55}
-.rubric-status{padding:3px 7px;border-radius:7px;white-space:nowrap;font-size:12px;font-weight:800}
-.rubric-status.met{background:#d9f7e8;color:#08794d}.rubric-status.partial{background:#fff3ce;color:#805804}.rubric-status.missing{background:#ffebe8;color:#b3312d}
-.speaking-vocabulary{flex-direction:column;gap:10px}
-.speaking-vocabulary .link{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
-.vocab-entry{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
-.vocab-head,.vocab-example{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;min-width:0}
-.vocab-head>div,.vocab-example>div{flex:1;min-width:0;overflow-wrap:anywhere}
-.vocab-head b{display:block;font-size:17px;line-height:1.4}
-.vocab-ipa{display:block;color:#526576;font-size:14px;line-height:1.6;font-weight:500}
-.vocab-audio{background:white;color:#00805b;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0}
-.vocab-audio:disabled{opacity:.5}
-.fb .vocab-meaning{font-size:15px;line-height:1.5;font-weight:650;margin:4px 0 10px}
-.vocab-example{border-top:1px solid var(--line);padding-top:10px}
-.fb .vocab-example p{font-size:14px;line-height:1.6;font-weight:600;margin:0;white-space:normal}
-.fb .vocab-example .vocab-translation{color:#526576;font-weight:500;margin-top:5px}
-.fb .spoken{margin:14px 0 20px;padding:15px 18px;border:0}
-.reference-sources ul{padding-left:20px}
-.reference-sources a{overflow-wrap:anywhere;word-break:break-word;display:block;font-size:14px;line-height:1.6}
+.speaking-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.speaking-categories button {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-weight: 750;
+  background: white;
+  color: var(--dark);
+  font-size: 14px;
+}
+.speaking-categories button[aria-pressed="true"] {
+  background: #e6fbf1;
+  border-color: #00b986;
+  color: #007857;
+}
+.speaking-categories button span {
+  font-size: 12px;
+  margin-left: 3px;
+  color: inherit;
+}
+.speaking-preview {
+  display: block;
+  color: #526576;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 6px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.speaking-goal {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 8px 0;
+  color: var(--dark);
+  font-size: 14px;
+}
+.rubric-result ul,
+.speaking-vocabulary {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rubric-result li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.rubric-status {
+  padding: 3px 7px;
+  border-radius: 7px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+}
+.rubric-status.met {
+  background: #d9f7e8;
+  color: #08794d;
+}
+.rubric-status.partial {
+  background: #fff3ce;
+  color: #805804;
+}
+.rubric-status.missing {
+  background: #ffebe8;
+  color: #b3312d;
+}
+.speaking-vocabulary {
+  flex-direction: column;
+  gap: 10px;
+}
+.speaking-vocabulary .link {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.vocab-entry {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.vocab-head,
+.vocab-example {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  justify-content: space-between;
+  min-width: 0;
+}
+.vocab-head > div,
+.vocab-example > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vocab-head b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.vocab-ipa {
+  display: block;
+  color: #526576;
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+.vocab-audio {
+  background: white;
+  color: #00805b;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+}
+.vocab-audio:disabled {
+  opacity: 0.5;
+}
+.fb .vocab-meaning {
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 650;
+  margin: 4px 0 10px;
+}
+.vocab-example {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.fb .vocab-example p {
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 600;
+  margin: 0;
+  white-space: normal;
+}
+.fb .vocab-example .vocab-translation {
+  color: #526576;
+  font-weight: 500;
+  margin-top: 5px;
+}
+.fb .spoken {
+  margin: 14px 0 20px;
+  padding: 15px 18px;
+  border: 0;
+}
+.reference-sources ul {
+  padding-left: 20px;
+}
+.reference-sources a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: block;
+  font-size: 14px;
+  line-height: 1.6;
+}
 
-.speaking-reference details ul{padding-left:20px;line-height:1.6;font-size:14px}
+.speaking-reference details ul {
+  padding-left: 20px;
+  line-height: 1.6;
+  font-size: 14px;
+}
 
-.item button[title="口述练习"]{color:#008f64;padding:8px;flex:none}.speaking-item button:first-child{min-width:0}.speaking-goal span,.speaking-goal b{line-height:1.5}
+.item button[title="口述练习"] {
+  color: #008f64;
+  padding: 8px;
+  flex: none;
+}
+.speaking-item button:first-child {
+  min-width: 0;
+}
+.speaking-goal span,
+.speaking-goal b {
+  line-height: 1.5;
+}
 
-.social-options { display: grid; gap: 8px; margin-top: 12px; }
-.social-option { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 14px; border:1px solid #dce3e9; border-radius:12px; font-weight:800; background:#fff; color:#344054; }
-.social-option:disabled { background:#f2f5f8; color:#637487; cursor:not-allowed; }
-.social-option small { font-size:12px; font-weight:700; }
+.social-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.social-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #dce3e9;
+  border-radius: 12px;
+  font-weight: 800;
+  background: #fff;
+  color: #344054;
+}
+.social-option:disabled {
+  background: #f2f5f8;
+  color: #637487;
+  cursor: not-allowed;
+}
+.social-option small {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 3.6 · focused practice and meaningful related cards */
+.karat-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 16px 18px;
+  border: 1px solid #c8e5da;
+  border-radius: 14px;
+  background: #effaf5;
+  text-align: left;
+  color: #277c60;
+  margin: 14px 0 20px;
+  gap: 12px;
+}
+.karat-entry b,
+.karat-entry span {
+  display: block;
+}
+.karat-entry span {
+  font-size: 0.87rem;
+  margin-top: 4px;
+  color: #526d63;
+}
+.karat-panel {
+  display: grid;
+  gap: 14px;
+}
+.karat-panel h1,
+.karat-panel h2,
+.karat-panel p {
+  margin: 0;
+}
+.karat-panel .item {
+  margin: 0;
+}
+.karat-overview {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #effaf5;
+  color: #277c60;
+  border-radius: 14px;
+  padding: 15px;
+}
+.karat-overview p {
+  font-size: 0.86rem;
+  margin-top: 3px;
+}
+.karat-actions {
+  display: flex;
+  gap: 12px;
+}
+.karat-actions > * {
+  flex: 1;
+}
+.karat-stage {
+  border: 1px solid #dfe5e9;
+  padding: 12px;
+  border-radius: 12px;
+}
+.karat-stage .row span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.85rem;
+}
+.karat-stage p {
+  margin: 8px 0;
+}
+.related-practice {
+  display: grid;
+  gap: 10px;
+}
+.related-item {
+  border: 1px solid #dce4e9;
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 6px;
+}
+.related-item small {
+  color: #657487;
+  font-size: 0.78rem;
+}
+.related-item p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.related-item .link {
+  justify-self: start;
+}
+.follow-up p {
+  margin: 8px 0;
+}
+.quiz-v31 .spoken {
+  margin-bottom: 16px;
+}

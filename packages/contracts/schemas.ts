@@ -9,6 +9,7 @@ import {
   feedbackSchema,
 } from "./question";
 import { speakingQuestionSchema } from "./speaking-question";
+import { karatSchema } from "./karat";
 export const idSchema = z.string().regex(/^[A-Z][A-Z0-9-]{1,23}$/);
 const day = z.string().regex(/^20\d\d-([1-9]|1[012])-([1-9]|[12]\d|3[01])$/);
 const count = z.int().min(0).max(1000000);
@@ -26,6 +27,14 @@ export const changeSchema = z.discriminatedUnion("kind", [
     oral: z.boolean(),
     method: z.enum(["choice", "multiple", "self", "voice"]).optional(),
     choices: z.array(z.int().min(0).max(3)).min(1).max(4).optional(),
+    ms: z.int().min(0).max(86400000),
+  }),
+  z.object({
+    ...base,
+    kind: z.literal("voice-practice"),
+    id: idSchema,
+    version: z.int().positive(),
+    mode: z.enum(["repeat", "interview"]),
     ms: z.int().min(0).max(86400000),
   }),
   z.object({ ...base, kind: z.literal("save"), id: idSchema, on: z.boolean() }),
@@ -60,6 +69,22 @@ export const cardSchema = z.object({
   verification: verificationSchema.optional(),
   feedback: feedbackSchema.optional(),
   speaking: speakingQuestionSchema.optional(),
+  karat: karatSchema.optional(),
+  related: z
+    .array(
+      z.strictObject({
+        id: idSchema,
+        relation: z.enum(["variant", "related", "next"]),
+        note: z.string().max(300).optional(),
+      }),
+    )
+    .max(12)
+    .optional(),
+  followUps: z
+    .array(z.strictObject({ question: required, answer: text.optional() }))
+    .max(6)
+    .optional(),
+  extension: text.optional(),
   options: z
     .array(required.max(500))
     .min(2)
@@ -103,6 +128,12 @@ export const studySchema = z.object({
         tries: z.number(),
         hits: z.number(),
       }),
+    )
+    .optional(),
+  voicePractice: z
+    .record(
+      idSchema,
+      z.object({ repeat: count, interview: count, at: z.number() }),
     )
     .optional(),
   clocks: z.record(z.string(), z.number()).optional(),

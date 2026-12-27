@@ -8,6 +8,7 @@ import type { Mode } from "../../../../../packages/contracts/speaking";
 import type { Study } from "../../../../../packages/contracts/study";
 import { shuffled } from "../../lib/course";
 import { ListSkeleton } from "../../components/home-skeleton";
+import { KaratPanel } from "./karat-panel";
 import { SpeakingCatalog } from "../speaking/speaking-catalog";
 import {
   taskTypeLabels,
@@ -33,10 +34,30 @@ type Props = {
   find: (s: string) => void;
   filter: string;
   select: (s: string) => void;
+  karatGroup:
+    | import("../../../../../packages/contracts/karat").KaratGroup
+    | "focus"
+    | "mock";
+  setKaratGroup: (
+    g:
+      | import("../../../../../packages/contracts/karat").KaratGroup
+      | "focus"
+      | "mock",
+  ) => void;
+  oralCategory:
+    | import("../../../../../packages/contracts/speaking-question").SpeakingCategory
+    | "";
+  setOralCategory: (
+    c:
+      | import("../../../../../packages/contracts/speaking-question").SpeakingCategory
+      | "",
+  ) => void;
+  oralTopic: string;
+  setOralTopic: (t: string) => void;
   voiceMode: Mode;
   setVoiceMode: (mode: Mode) => void;
-  goto: (page: number) => void;
-  launch: (ids: string[], name: string, oral?: boolean) => void;
+  goto: (page: number, filter?: string) => void;
+  launch: (ids: string[], name: string, oral?: boolean, mode?: Mode) => void;
   save: (id: string) => void;
 };
 export default function QuestionList({
@@ -51,6 +72,12 @@ export default function QuestionList({
   find,
   filter,
   select,
+  karatGroup,
+  setKaratGroup,
+  oralCategory,
+  setOralCategory,
+  oralTopic,
+  setOralTopic,
   voiceMode,
   setVoiceMode,
   goto,
@@ -94,6 +121,10 @@ export default function QuestionList({
         ready={ready}
         query={query}
         find={find}
+        category={oralCategory}
+        setCategory={setOralCategory}
+        topic={oralTopic}
+        setTopic={setOralTopic}
         mode={voiceMode}
         choose={setVoiceMode}
         launch={launch}
@@ -101,6 +132,19 @@ export default function QuestionList({
       />
     );
   }
+  if (page === 1 && filter === "Karat 专项")
+    return (
+      <KaratPanel
+        index={data}
+        manifest={manifest}
+        p={p}
+        ready={ready}
+        launch={launch}
+        back={() => goto(1)}
+        group={karatGroup}
+        select={setKaratGroup}
+      />
+    );
   if (!ready && (page === 2 || filter === "收藏" || filter === "已掌握"))
     return progressError ? (
       <section className="region-error">
@@ -173,6 +217,15 @@ export default function QuestionList({
             : "选一道题录音，回听自己的回答，或提交给 AI 教练。"}
       </p>
 
+      {page === 1 && (
+        <button className="karat-entry" onClick={() => goto(1, "Karat 专项")}>
+          <div>
+            <b>Karat 专项训练</b>
+            <span>重点 20 · 原生前端 · 模拟面试</span>
+          </div>
+          <ArrowRight size={20} />
+        </button>
+      )}
       <label className="search">
         <Search />
         <input
@@ -301,8 +354,7 @@ export default function QuestionList({
               aria-label={"口述练习 " + id}
               disabled={!ready}
               onClick={() => {
-                setVoiceMode("interview");
-                launch([id], cards[id].title, true);
+                launch([id], cards[id].title, true, "interview");
               }}
             >
               <Mic size={19} />

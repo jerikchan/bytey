@@ -51,7 +51,7 @@ export async function studyManifest(db: D1Database, revision: number) {
 export async function studyIndex(db: D1Database, revision: number) {
   const rows = await db
     .prepare(
-      "SELECT i.qid id, json_extract(q.payload,'$.title') title, json_extract(q.payload,'$.en') en, json_extract(q.payload,'$.zh') zh, json_extract(q.payload,'$.p') p, json_type(q.payload,'$.options')='array' single, json_extract(q.payload,'$.questionType') questionType, json_extract(q.payload,'$.taskType') taskType, json_extract(q.payload,'$.answerMode') answerMode, json_extract(q.payload,'$.difficulty') difficulty, json_extract(q.payload,'$.topics') topics, json_extract(q.payload,'$.speaking.category') speakingCategory, json_extract(q.payload,'$.speaking.seconds') speakingSeconds FROM release_items i JOIN questions q ON q.id=i.qid AND q.version=i.version WHERE i.release=? AND i.qid NOT IN (SELECT value FROM releases r,json_each(r.course,'$.archived') WHERE r.id=i.release) ORDER BY i.slot,i.qid",
+      "SELECT i.qid id, json_extract(q.payload,'$.title') title, json_extract(q.payload,'$.en') en, json_extract(q.payload,'$.zh') zh, json_extract(q.payload,'$.p') p, json_extract(q.payload,'$.karat') karat, json_extract(q.payload,'$.speaking.repeat') speakingRepeat, json_type(q.payload,'$.options')='array' single, json_extract(q.payload,'$.questionType') questionType, json_extract(q.payload,'$.taskType') taskType, json_extract(q.payload,'$.answerMode') answerMode, json_extract(q.payload,'$.difficulty') difficulty, json_extract(q.payload,'$.topics') topics, json_extract(q.payload,'$.speaking.category') speakingCategory, json_extract(q.payload,'$.speaking.seconds') speakingSeconds FROM release_items i JOIN questions q ON q.id=i.qid AND q.version=i.version WHERE i.release=? AND i.qid NOT IN (SELECT value FROM releases r,json_each(r.course,'$.archived') WHERE r.id=i.release) ORDER BY i.slot,i.qid",
     )
     .bind(revision)
     .all<
@@ -68,6 +68,8 @@ export async function studyIndex(db: D1Database, revision: number) {
         topics,
         speakingCategory,
         speakingSeconds,
+        speakingRepeat,
+        karat,
         ...r
       }) => ({
         ...r,
@@ -77,6 +79,10 @@ export async function studyIndex(db: D1Database, revision: number) {
         ...(answerMode ? { answerMode } : {}),
         ...(difficulty ? { difficulty } : {}),
         ...(speakingCategory ? { speakingCategory } : {}),
+        ...(karat
+          ? { karat: typeof karat === "string" ? JSON.parse(karat) : karat }
+          : {}),
+        ...(speakingRepeat ? { speakingRepeat } : {}),
         ...(speakingSeconds ? { speakingSeconds } : {}),
         ...(topics
           ? { topics: typeof topics === "string" ? JSON.parse(topics) : topics }

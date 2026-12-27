@@ -41,6 +41,10 @@ export const patchSchema = z.strictObject({
         codeLanguage: cardSchema.shape.codeLanguage.nullable(),
         difficulty: cardSchema.shape.difficulty.nullable(),
         topics: cardSchema.shape.topics.nullable(),
+        karat: cardSchema.shape.karat.nullable(),
+        related: cardSchema.shape.related.nullable(),
+        followUps: cardSchema.shape.followUps.nullable(),
+        extension: cardSchema.shape.extension.nullable(),
       }),
     }),
   ),
@@ -64,6 +68,9 @@ export function references(q: Entry["q"]) {
     q.trap,
     q.follow,
     q.extra,
+    q.extension,
+    ...(q.related ?? []).flatMap((r) => [r.id, r.note]),
+    ...(q.followUps ?? []).flatMap((f) => [f.question, f.answer]),
     ...q.solutions,
     q.feedback?.summary,
     ...(q.feedback?.steps ?? []),
@@ -138,10 +145,19 @@ export function plan(before: Library, raw: unknown) {
       "codeLanguage",
       "difficulty",
       "topics",
+      "karat",
+      "related",
+      "followUps",
+      "extension",
     ] as const)
       if (merged[key] === null) delete merged[key];
     const q = cardSchema.strict().parse(merged);
     const issues = questionIssues(q);
+    if (
+      q.related?.some((r) => r.id === q.id) ||
+      new Set(q.related?.map((r) => r.id)).size !== (q.related?.length ?? 0)
+    )
+      issues.push("duplicate or self-related question");
     if (issues.length)
       throw Error("Question shape " + q.id + ": " + issues.join("; "));
     if (["A", "B"].includes(q.kind) && !q.refs.length)

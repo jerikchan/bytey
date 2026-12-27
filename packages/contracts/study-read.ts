@@ -21,10 +21,12 @@ export type StudyQuestionSummary = Pick<
   | "answerMode"
   | "topics"
   | "difficulty"
+  | "karat"
 > & {
   single: boolean;
   speakingCategory?: SpeakingCategory;
   speakingSeconds?: number;
+  speakingRepeat?: string;
 };
 export type StudyIndex = { revision: number; items: StudyQuestionSummary[] };
 export const studyQuestionBatchSize = 40;
@@ -85,6 +87,7 @@ export function studyModel(snapshot: StudySnapshot): StudyModel {
           en: q.en,
           zh: q.zh,
           p: q.p,
+          ...(q.karat ? { karat: q.karat } : {}),
           single: !!q.options?.length && q.answerMode !== "multiple",
           ...(q.questionType ? { questionType: q.questionType } : {}),
           ...(q.taskType ? { taskType: q.taskType } : {}),
@@ -95,8 +98,11 @@ export function studyModel(snapshot: StudySnapshot): StudyModel {
             ? {
                 speakingCategory: q.speaking.category,
                 speakingSeconds: q.speaking.seconds,
+                speakingRepeat: q.speaking.repeat,
               }
-            : {}),
+            : q.questionType === "speaking" || /^E\d|^Q13(?:-|$)/.test(q.id)
+              ? { speakingRepeat: q.say }
+              : {}),
         })),
     },
   };

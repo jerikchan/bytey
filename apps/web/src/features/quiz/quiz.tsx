@@ -3,6 +3,7 @@ import { ArrowRight, Bookmark, Volume2, X } from "lucide-react";
 import { play, type Game } from "../../lib/course";
 import {
   language,
+  answerMode,
   taskTypeLabels,
   answerModeLabels,
 } from "../../../../../packages/contracts/question";
@@ -21,6 +22,7 @@ export default function Quiz({
   game,
   exit,
   mark,
+  practice,
   save,
   saved,
 }: {
@@ -29,12 +31,16 @@ export default function Quiz({
   game: Game;
   exit: () => void;
   mark: Mark;
+  practice: (id: string, version: number, mode: Mode, ms: number) => void;
   save: (id: string) => void;
   saved: string[];
 }) {
   const { entries } = game;
-  const vm = useQuiz(game, entries, mark);
+  const vm = useQuiz(game, entries, mark, practice);
   const {
+    repeat,
+    practiceOnly,
+    queueRelated,
     at,
     round,
     id,
@@ -65,17 +71,32 @@ export default function Quiz({
   } = vm;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), [id]);
-  if (!q)
+  if (!q) {
+    const assessed = round.filter(
+      (id) =>
+        game.voiceMode !== "repeat" &&
+        (!game.oral || answerMode(entries[id].q) === "voice"),
+    ).length;
     return (
       <div className="finish">
         <img src="/panda.webp" alt="" />
-        <h1>{errors.length ? "本轮练习完成" : "本轮练习全部通过"}</h1>
+        <h1>
+          {!assessed || errors.length ? "本轮练习完成" : "本轮练习全部通过"}
+        </h1>
         <p>
-          {game.name} · 本轮通过 {round.length - errors.length} / {round.length}{" "}
-          题
+          {game.name} ·{" "}
+          {assessed
+            ? "本轮通过 " +
+              (assessed - errors.length) +
+              " / " +
+              assessed +
+              " 题"
+            : "完成 " + round.length + " 次口语练习"}
         </p>
 
-        <p className="accent">+{(round.length - errors.length) * 10} XP</p>
+        {assessed > 0 && (
+          <p className="accent">+{(assessed - errors.length) * 10} XP</p>
+        )}
         {errors.length > 0 && (
           <button className="cta" onClick={retry}>
             再练 {errors.length} 道错题
@@ -86,6 +107,7 @@ export default function Quiz({
         </button>
       </div>
     );
+  }
   return (
     <main className="quiz quiz-v31">
       <header className="row gap-5">
@@ -119,7 +141,9 @@ export default function Quiz({
         <span>
           {game.name} · {id}
         </span>
-        <span className="type-chip">{taskTypeLabels[type]}</span>
+        <span className="type-chip">
+          {repeat ? "听说跟读" : taskTypeLabels[type]}
+        </span>
         <span className="type-chip">
           {answerModeLabels[oral ? "voice" : mode]}
         </span>
@@ -131,28 +155,44 @@ export default function Quiz({
       </div>
       <h1
         ref={heading}
-        lang={id.startsWith("E") && !q.taskType ? "zh" : "en"}
+        lang={repeat ? "zh" : id.startsWith("E") && !q.taskType ? "zh" : "en"}
         tabIndex={-1}
       >
-        {id.startsWith("E") && !q.taskType ? q.title : q.en}
+        {repeat
+          ? "听完示范，再跟读"
+          : id.startsWith("E") && !q.taskType
+            ? q.title
+            : q.en}
       </h1>
-      <div className="prompt-tools">
-        <button className="link" disabled={speaking} onClick={() => play(q.en)}>
-          <Volume2 size={18} /> 朗读题目
-        </button>
-        <button className="link" aria-expanded={cn} onClick={() => setCn(!cn)}>
-          {cn ? "隐藏中文" : "查看中文"}
-        </button>
-      </div>
-      {(cn || (id.startsWith("E") && !q.taskType)) && (
-        <p className="question-translation">{q.zh}</p>
-      )}
-      {q.code && (
-        <CodeBlock
-          key={id}
-          code={q.code}
-          lang={q.codeLanguage ?? language(q.code)}
-        />
+      {!repeat && (
+        <>
+          <div className="prompt-tools">
+            <button
+              className="link"
+              disabled={speaking}
+              onClick={() => play(q.en)}
+            >
+              <Volume2 size={18} /> 朗读题目
+            </button>
+            <button
+              className="link"
+              aria-expanded={cn}
+              onClick={() => setCn(!cn)}
+            >
+              {cn ? "隐藏中文" : "查看中文"}
+            </button>
+          </div>
+          {(cn || (id.startsWith("E") && !q.taskType)) && (
+            <p className="question-translation">{q.zh}</p>
+          )}
+          {q.code && (
+            <CodeBlock
+              key={id}
+              code={q.code}
+              lang={q.codeLanguage ?? language(q.code)}
+            />
+          )}
+        </>
       )}
       {objective ? (
         <ChoiceAnswer
@@ -193,7 +233,7 @@ export default function Quiz({
           checked={seen}
         />
       )}
-      {seen && (
+      {seen && !repeat && (
         <div className="fb" ref={fb}>
           <AnswerFeedback
             key={id}
@@ -203,12 +243,29 @@ export default function Quiz({
             correct={correct}
             correctOptions={correctOptions}
             busy={speaking}
+            entries={entries}
+            round={round}
+            archived={game.manifest.archived ?? []}
+            queueRelated={game.oral ? undefined : queueRelated}
           />
         </div>
       )}
+      {practiceOnly && (
+        <p className="voice-note">
+          仅记录口语练习，不改变技术题掌握度或闯关进度。
+        </p>
+      )}
       <footer className="quiz-actions">
         <div className="quiz-action-inner">
-          {!seen ? (
+          {repeat || (practiceOnly && seen) ? (
+            <button
+              className="cta w-full"
+              disabled={speaking}
+              onClick={() => next(true)}
+            >
+              完成练习 <ArrowRight size={19} />
+            </button>
+          ) : !seen ? (
             <button
               className="cta w-full"
               disabled={speaking || (objective && !chosen.length)}

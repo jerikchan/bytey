@@ -22,6 +22,12 @@ export function useQuiz(
   game: Game,
   entries: Record<string, Entry>,
   mark: Mark,
+  practice: (
+    id: string,
+    version: number,
+    mode: "repeat" | "interview",
+    ms: number,
+  ) => void,
 ) {
   const [speaking, setSpeaking] = useState(false),
     [at, setAt] = useState(0),
@@ -45,6 +51,8 @@ export function useQuiz(
     type = q ? taskType(q) : "knowledge";
   const mode = q ? answerMode(q) : "text";
   const oral = game.oral || mode === "voice";
+  const repeat = oral && game.voiceMode === "repeat";
+  const practiceOnly = oral && (repeat || mode !== "voice");
   const multiple = !oral && mode === "multiple";
   const objective = !oral && (mode === "single" || multiple);
   const chosen = multiple ? selected : choice ? [choice] : [];
@@ -87,12 +95,23 @@ export function useQuiz(
     );
   }
   function next(ok: boolean) {
-    if (!q || !seen || speaking) return;
+    if (!q || (!seen && !repeat) || speaking) return;
     if (!objective && !recorded.current) {
       recorded.current = true;
-      mark(id, ok, oral, -1, elapsed(), entry.version, oral ? "voice" : "self");
+      if (practiceOnly)
+        practice(id, entry.version, repeat ? "repeat" : "interview", elapsed());
+      else
+        mark(
+          id,
+          ok,
+          oral,
+          -1,
+          elapsed(),
+          entry.version,
+          oral ? "voice" : "self",
+        );
     }
-    if (!ok) miss((prev) => [...prev, id]);
+    if (!ok && !practiceOnly) miss((prev) => [...prev, id]);
     window.speechSynthesis?.cancel();
     began.current = Date.now();
     recorded.current = false;
@@ -103,6 +122,14 @@ export function useQuiz(
     setDraft("");
     setOpts(shuffled(entries[round[at + 1]]?.q.options || []));
     window.scrollTo(0, 0);
+  }
+  function queueRelated(related: string) {
+    if (entries[related] && !game.manifest.archived?.includes(related))
+      setRound((prev) =>
+        prev.includes(related)
+          ? prev
+          : [...prev.slice(0, at + 1), related, ...prev.slice(at + 1)],
+      );
   }
   function retry() {
     if (!errors.length) return;
@@ -118,6 +145,9 @@ export function useQuiz(
     window.scrollTo(0, 0);
   }
   return {
+    repeat,
+    practiceOnly,
+    queueRelated,
     speaking,
     setSpeaking,
     at,
