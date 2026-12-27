@@ -11,10 +11,7 @@ import {
   Mic,
 } from "lucide-react";
 import { stats, type Mode } from "../../../../../packages/contracts/speaking";
-import {
-  repeatReference,
-  speakingCategoryLabels,
-} from "../../../../../packages/contracts/speaking-question";
+import { repeatReference } from "../../../../../packages/contracts/speaking-question";
 import { Result } from "./voice-result";
 import { grade } from "./voice-utils";
 import type { Props } from "./types";
@@ -60,7 +57,6 @@ export function Studio(props: Props & { mode: Mode }) {
     <>
       {mode === "interview" && q.speaking && (
         <div className="speaking-goal">
-          <span>{speakingCategoryLabels[q.speaking.category]}</span>
           <b>建议回答 {q.speaking.seconds} 秒</b>
         </div>
       )}
@@ -69,10 +65,10 @@ export function Studio(props: Props & { mode: Mode }) {
           <p lang="en">{reference}</p>
           <div>
             <button disabled={busy} onClick={() => say(reference, 1)}>
-              <Volume2 size={17} /> 听示范
+              <Volume2 size={17} /> 播放示范
             </button>
             <button disabled={busy} onClick={() => say(reference, 0.75)}>
-              0.75× 慢听
+              慢速播放
             </button>
           </div>
         </div>
@@ -84,17 +80,6 @@ export function Studio(props: Props & { mode: Mode }) {
       ) : (
         <>
           <div className={"recorder" + (recording ? " recording" : "")}>
-            <small>
-              {recording
-                ? "正在聆听"
-                : mode === "repeat"
-                  ? "听完后，用英语跟读上面的句子"
-                  : q.speaking?.category === "communication"
-                    ? "用自然英语完成沟通任务"
-                    : q.speaking?.category === "experience"
-                      ? "讲自己的真实经历与验证证据"
-                      : "用英语回答，先说结论再解释原因"}
-            </small>
             <div className="wave" aria-hidden="true">
               {bars.map((v, i) => (
                 <i
@@ -125,7 +110,7 @@ export function Studio(props: Props & { mode: Mode }) {
                 <Mic size={29} />
               )}
             </button>
-            <b aria-live="polite">{task || (clip ? "再录一次" : "点击录音")}</b>
+            <b aria-live="polite">{task || (clip ? "再录一次" : "开始录音")}</b>
             <small>{time(recording ? ms : clip?.ms || 0)} / 2:00</small>
           </div>
           {clip && !recording && (
@@ -159,11 +144,15 @@ export function Studio(props: Props & { mode: Mode }) {
             </>
           )}
           <p className="voice-note">
-            {member
-              ? "提交后才上传，云端仅保存转写、指标和反馈。每次转写请求占用 1 次额度。"
-              : "游客可录音回听和自评。登录后可使用云端转写与评测。"}
-            本机每题每种模式保留最新录音，最多 16 条。
+            {member ? "录音仅在提交转写时上传。" : "登录后可转写与评测。"}
           </p>
+          <details className="voice-privacy">
+            <summary>录音与隐私</summary>
+            <p className="voice-note">
+              本机每题每种模式保留最新录音，最多 16 条。每次转写占用 1
+              次额度，云端仅保存转写、指标和反馈。
+            </p>
+          </details>
         </>
       )}
       {member && (
@@ -174,7 +163,7 @@ export function Studio(props: Props & { mode: Mode }) {
               : "云端评测"}
           </span>
           <button disabled={busy} onClick={refresh}>
-            刷新记录
+            刷新
           </button>
         </div>
       )}
@@ -197,7 +186,7 @@ export function Studio(props: Props & { mode: Mode }) {
                 />
               </label>
               <p className="voice-note">
-                可修正专业术语。教练将根据校对后的回答评测，原始转写会保留。
+                评测使用校对后的文本；原始转写会保留。
               </p>
               <button
                 className="coach-submit"

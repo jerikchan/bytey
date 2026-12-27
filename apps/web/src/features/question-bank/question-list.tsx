@@ -1,5 +1,12 @@
 import { useState, useEffect } from "react";
-import { Search, Shuffle, ArrowRight, Bookmark, Mic } from "lucide-react";
+import {
+  Shuffle,
+  ArrowRight,
+  Bookmark,
+  Mic,
+  Ellipsis,
+  ChevronRight,
+} from "lucide-react";
 import type {
   StudyManifest,
   StudyIndex,
@@ -7,6 +14,15 @@ import type {
 import type { Mode } from "../../../../../packages/contracts/speaking";
 import type { Study } from "../../../../../packages/contracts/study";
 import { shuffled } from "../../lib/course";
+import {
+  ListControls,
+  SearchField,
+  FilterField,
+} from "../../components/list-controls";
+import {
+  defaultQuestionFilters,
+  type QuestionFilters,
+} from "./question-filters";
 import { ListSkeleton } from "../../components/home-skeleton";
 import { KaratPanel } from "./karat-panel";
 import { SpeakingCatalog } from "../speaking/speaking-catalog";
@@ -34,6 +50,8 @@ type Props = {
   find: (s: string) => void;
   filter: string;
   select: (s: string) => void;
+  bankFilters: QuestionFilters;
+  setBankFilters: (f: QuestionFilters) => void;
   karatGroup:
     | import("../../../../../packages/contracts/karat").KaratGroup
     | "focus"
@@ -72,6 +90,8 @@ export default function QuestionList({
   find,
   filter,
   select,
+  bankFilters,
+  setBankFilters,
   karatGroup,
   setKaratGroup,
   oralCategory,
@@ -88,10 +108,17 @@ export default function QuestionList({
   const { units, priority, phrases } = manifest;
   const all = units.flatMap((u) => u.lessons.flatMap((l) => l.ids));
   const [visible, setVisible] = useState(50);
-  const [typeFilter, setTypeFilter] = useState<TaskType | "">(""),
-    [modeFilter, setModeFilter] = useState<AnswerMode | "">(""),
-    [topic, setTopic] = useState(""),
-    [difficulty, setDifficulty] = useState("");
+  const { type: typeFilter, mode: modeFilter, topic, difficulty } = bankFilters;
+  const updateFilters = (filter: Partial<QuestionFilters>) =>
+    setBankFilters({ ...bankFilters, ...filter });
+  const [actions, setActions] = useState("");
+  const resetFilters = () => {
+    select("全部");
+    setBankFilters(defaultQuestionFilters);
+  };
+  const activeFilters =
+    Number(filter !== "全部") +
+    Object.values(bankFilters).filter(Boolean).length;
   const legacy = (id: string) =>
     cards[id].questionType ??
     (cards[id].single
@@ -106,10 +133,10 @@ export default function QuestionList({
   const topics = [...new Set(data.items.flatMap((q) => q.topics ?? []))].sort(
     (a, b) => a.localeCompare(b, "zh"),
   );
-  useEffect(
-    () => setVisible(50),
-    [page, query, filter, typeFilter, modeFilter, topic, difficulty],
-  );
+  useEffect(() => {
+    setVisible(50);
+    setActions("");
+  }, [page, query, filter, typeFilter, modeFilter, topic, difficulty]);
   if (page === 3) {
     const dedicated = [...new Set([...phrases, ...all])]
       .filter((id) => cards[id] && modeOf(id) === "voice")
@@ -209,104 +236,111 @@ export default function QuestionList({
   return (
     <>
       <h1>{nav[page]}</h1>
-      <p className="sub">
-        {page === 1
-          ? "按题号或知识点查找，随时跳转练习。"
-          : page === 2
-            ? "答对后，这道题会自动移出错题本。"
-            : "选一道题录音，回听自己的回答，或提交给 AI 教练。"}
-      </p>
-
       {page === 1 && (
-        <button className="karat-entry" onClick={() => goto(1, "Karat 专项")}>
-          <div>
-            <b>Karat 专项训练</b>
-            <span>重点 20 · 原生前端 · 模拟面试</span>
-          </div>
-          <ArrowRight size={20} />
+        <button
+          className="karat-entry compact"
+          onClick={() => goto(1, "Karat 专项")}
+        >
+          <b>Karat 专项训练</b>
+          <ChevronRight size={20} />
         </button>
       )}
-      <label className="search">
-        <Search />
-        <input
-          value={query}
-          placeholder="搜索题号、关键词…"
-          onChange={(e) => find(e.target.value)}
-        />
-      </label>
-      {page === 1 && (
-        <div className="filters">
-          {["全部", "重点 20", "收藏", "P0", "已掌握"].map((f) => (
-            <button
-              key={f}
-              className={filter === f ? "on" : ""}
-              onClick={() => select(f)}
-            >
-              {f}
-            </button>
-          ))}
-          <select
-            aria-label="筛选单元"
-            value={units.some((u) => u.name === filter) ? filter : ""}
-            onChange={(e) => select(e.target.value || "全部")}
-          >
-            <option value="">按单元</option>
-            {units.map((u) => (
-              <option key={u.name}>{u.name}</option>
-            ))}
-          </select>
-        </div>
-      )}
-      {page === 1 && (
-        <div className="question-type-filter">
-          <select
-            aria-label="考察方式"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as TaskType | "")}
-          >
-            <option value="">全部考察方式</option>
-            {taskTypeSchema.options.map((t) => (
-              <option key={t} value={t}>
-                {taskTypeLabels[t]}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="作答方式"
-            value={modeFilter}
-            onChange={(e) => setModeFilter(e.target.value as AnswerMode | "")}
-          >
-            <option value="">全部作答方式</option>
-            {answerModeSchema.options.map((m) => (
-              <option key={m} value={m}>
-                {answerModeLabels[m]}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="知识点"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-          >
-            <option value="">全部知识点</option>
-            {topics.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-          <select
-            aria-label="难度"
-            value={difficulty}
-            onChange={(e) => setDifficulty(e.target.value)}
-          >
-            <option value="">全部难度</option>
-            <option value="easy">简单</option>
-            <option value="medium">中等</option>
-            <option value="hard">困难</option>
-            <option value="unrated">未标注</option>
-          </select>
-        </div>
-      )}
-      <div className="row my-5">
+      <ListControls
+        search={<SearchField value={query} onChange={find} />}
+        active={page === 1 ? activeFilters : 0}
+        reset={resetFilters}
+        filter={
+          page === 1 ? (
+            <>
+              <FilterField label="题目范围">
+                <select
+                  value={filter}
+                  onChange={(e) => select(e.target.value)}
+                  aria-label="题目范围"
+                >
+                  {[
+                    ["全部", "全部题目"],
+                    ["重点 20", "重点 20"],
+                    ["收藏", "已收藏"],
+                    ["P0", "高优先级（P0）"],
+                    ["已掌握", "已掌握"],
+                    ["单选", "单选题"],
+                  ].map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                  <optgroup label="按单元">
+                    {units.map((u) => (
+                      <option key={u.name}>{u.name}</option>
+                    ))}
+                  </optgroup>
+                </select>
+              </FilterField>
+              <FilterField label="题型">
+                <select
+                  aria-label="考察方式"
+                  value={typeFilter}
+                  onChange={(e) =>
+                    updateFilters({ type: e.target.value as TaskType | "" })
+                  }
+                >
+                  <option value="">全部</option>
+                  {taskTypeSchema.options.map((t) => (
+                    <option key={t} value={t}>
+                      {taskTypeLabels[t]}
+                    </option>
+                  ))}
+                </select>
+              </FilterField>
+              <FilterField label="作答方式">
+                <select
+                  aria-label="作答方式"
+                  value={modeFilter}
+                  onChange={(e) =>
+                    updateFilters({ mode: e.target.value as AnswerMode | "" })
+                  }
+                >
+                  <option value="">全部</option>
+                  {answerModeSchema.options.map((m) => (
+                    <option key={m} value={m}>
+                      {answerModeLabels[m]}
+                    </option>
+                  ))}
+                </select>
+              </FilterField>
+              <FilterField label="知识点">
+                <select
+                  aria-label="知识点"
+                  value={topic}
+                  onChange={(e) => updateFilters({ topic: e.target.value })}
+                >
+                  <option value="">全部</option>
+                  {topics.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </FilterField>
+              <FilterField label="难度">
+                <select
+                  aria-label="难度"
+                  value={difficulty}
+                  onChange={(e) =>
+                    updateFilters({ difficulty: e.target.value })
+                  }
+                >
+                  <option value="">全部</option>
+                  <option value="easy">简单</option>
+                  <option value="medium">中等</option>
+                  <option value="hard">困难</option>
+                  <option value="unrated">未标注</option>
+                </select>
+              </FilterField>
+            </>
+          ) : undefined
+        }
+      />
+      <div className="list-result-row">
         <b>共 {filtered.length} 题</b>
         {filtered.length > 0 && (
           <button
@@ -314,7 +348,7 @@ export default function QuestionList({
             disabled={!ready}
             onClick={() => launch(shuffled(filtered).slice(0, 5), nav[page])}
           >
-            <Shuffle size={18} /> 随机练习
+            <Shuffle size={17} /> 随机练 {Math.min(5, filtered.length)} 题
           </button>
         )}
       </div>
@@ -330,43 +364,106 @@ export default function QuestionList({
                   ? "还没有收藏题目"
                   : "暂无记录"}
           </h2>
-          <button className="link" onClick={() => goto(0)}>
-            去学习 <ArrowRight />
-          </button>
+          {page === 1 && (query || activeFilters) ? (
+            <button
+              className="link"
+              onClick={() => {
+                find("");
+                resetFilters();
+              }}
+            >
+              清除筛选
+            </button>
+          ) : (
+            <button className="link" onClick={() => goto(0)}>
+              去学习 <ArrowRight />
+            </button>
+          )}
         </div>
       )}
       {filtered.slice(0, visible).map((id) => (
-        <div key={id} className="item">
-          <button
-            disabled={!ready}
-            onClick={() => launch([id], cards[id].title)}
-          >
-            <small>
-              {id} · {cards[id].p} · {taskTypeLabels[typeOf(id)]} ·{" "}
-              {answerModeLabels[modeOf(id)]}{" "}
-              {p.done.includes(id) ? " · ✓ 已掌握" : ""}
-            </small>
-            <b>{cards[id].title}</b>
-          </button>
-          {page === 1 && modeOf(id) !== "voice" && (
+        <article className="bank-item" key={id}>
+          <div className="item">
             <button
-              title="口述练习"
-              aria-label={"口述练习 " + id}
               disabled={!ready}
-              onClick={() => {
-                launch([id], cards[id].title, true, "interview");
+              onClick={() => launch([id], cards[id].title)}
+            >
+              <small>
+                {id} · {taskTypeLabels[typeOf(id)]}
+                {cards[id].difficulty
+                  ? " · " +
+                    { easy: "简单", medium: "中等", hard: "困难" }[
+                      cards[id].difficulty!
+                    ]
+                  : ""}
+                {p.done.includes(id) ? " · 已掌握" : ""}
+              </small>
+              <b>{cards[id].title}</b>
+            </button>
+            {page === 1 && modeOf(id) !== "voice" ? (
+              <button
+                className="item-action"
+                aria-label={"更多操作 " + id}
+                aria-expanded={actions === id}
+                aria-controls={"actions-" + id}
+                onClick={() => setActions(actions === id ? "" : id)}
+                disabled={!ready}
+              >
+                <Ellipsis size={22} />
+              </button>
+            ) : (
+              <button
+                className="item-action"
+                disabled={!ready}
+                aria-label="收藏"
+                aria-pressed={p.saved.includes(id)}
+                onClick={() => save(id)}
+              >
+                <Bookmark
+                  size={21}
+                  fill={p.saved.includes(id) ? "#ffcc32" : "none"}
+                />
+              </button>
+            )}
+          </div>
+          {actions === id && (
+            <div
+              id={"actions-" + id}
+              className="item-extra-actions"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setActions("");
+                  document
+                    .querySelector<HTMLButtonElement>(
+                      '[aria-label="更多操作 ' + id + '"]',
+                    )
+                    ?.focus();
+                }
               }}
             >
-              <Mic size={19} />
-            </button>
+              <button
+                aria-label={"口述练习 " + id}
+                onClick={() => launch([id], cards[id].title, true, "interview")}
+                disabled={!ready}
+              >
+                <Mic size={19} /> 口述练习
+              </button>
+              <button
+                onClick={() => {
+                  save(id);
+                  setActions("");
+                }}
+                disabled={!ready}
+              >
+                <Bookmark
+                  size={19}
+                  fill={p.saved.includes(id) ? "#ffcc32" : "none"}
+                />
+                {p.saved.includes(id) ? "取消收藏" : "收藏"}
+              </button>
+            </div>
           )}
-          <button disabled={!ready} aria-label="收藏" onClick={() => save(id)}>
-            <Bookmark
-              size={21}
-              fill={p.saved.includes(id) ? "#ffcc32" : "none"}
-            />
-          </button>
-        </div>
+        </article>
       ))}
       {filtered.length > visible && (
         <button

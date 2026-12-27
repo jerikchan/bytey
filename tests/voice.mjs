@@ -274,7 +274,7 @@ try {
       await click("确认并评测");
       await page.getByText(/较上次/).waitFor();
       await click("退出练习");
-      await click("听说跟读");
+      await click("跟读");
       await page.locator(".speaking-item button").first().click();
       await page.locator(".mic-pad:enabled").waitFor();
       await page.screenshot({ path: "/tmp/voice-record.png" });

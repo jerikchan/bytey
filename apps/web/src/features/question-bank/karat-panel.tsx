@@ -1,11 +1,10 @@
-import { ArrowLeft, ArrowRight, Clock, Target } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import type {
   StudyIndex,
   StudyManifest,
 } from "../../../../../packages/contracts/study-read";
 import type { Study } from "../../../../../packages/contracts/study";
 import {
-  evidenceLabels,
   karatGroups,
   type KaratGroup,
 } from "../../../../../packages/contracts/karat";
@@ -131,56 +130,32 @@ export function KaratPanel({
       </button>
       <header>
         <h1>Karat 专项</h1>
-        <p className="sub">
-          围绕汇丰前端面试反馈考点、准备文档与公开资料编排，非官方真题保证。
-        </p>
+        <details className="karat-source">
+          <summary>题目来源</summary>
+          <p className="sub">
+            整理自汇丰前端面试反馈、准备文档与公开资料，并非官方真题。
+          </p>
+        </details>
       </header>
-      <div className="karat-overview">
-        <Target size={24} />
-        <div>
-          <b>
-            重点 20 · {focus.filter((id) => p.done.includes(id)).length}/
-            {focus.length} 已掌握
-          </b>
-          <p>直接答题与闯关共用掌握度，跟读单独记录。</p>
-        </div>
-      </div>
-      <div
-        className="speaking-categories"
-        role="group"
-        aria-label="专项训练路径"
-      >
-        <button
-          aria-pressed={group === "focus"}
-          onClick={() => select("focus")}
+      <label className="karat-select">
+        <span>训练内容</span>
+        <select
+          aria-label="专项训练路径"
+          value={group}
+          onChange={(e) => select(e.target.value as Props["group"])}
         >
-          重点 20
-        </button>
-        {karatGroups.map((g) => (
-          <button
-            key={g.id}
-            aria-pressed={group === g.id}
-            onClick={() => select(g.id)}
-          >
-            {g.title} <span>{ordered(g.id).length}</span>
-          </button>
-        ))}
-        <button aria-pressed={group === "mock"} onClick={() => select("mock")}>
-          50 分钟自测
-        </button>
-      </div>
-      <h2>{label}</h2>
-      {group !== "focus" && group !== "mock" && (
-        <p className="sub">
-          {karatGroups.find((g) => g.id === group)?.description}
-        </p>
-      )}
+          <option value="focus">重点 20（{focus.length} 题）</option>
+          {karatGroups.map((g) => (
+            <option value={g.id} key={g.id}>
+              {g.title}（{ordered(g.id).length} 题）
+            </option>
+          ))}
+          <option value="mock">产品搜索 · 50 分钟自测</option>
+        </select>
+      </label>
       {group === "mock" ? (
         <>
-          <p className="sub">
-            按面试准备文档的七阶段 Product Search
-            脚本练习。建议自行计时，不代表官方流程或自动评分。
-          </p>
+          <p className="sub">按顺序完成七个阶段，建议自行计时。</p>
           {stages.map((s) => (
             <article className="karat-stage" key={s.title}>
               <div className="row">
@@ -190,7 +165,10 @@ export function KaratPanel({
                 </span>
               </div>
               <p lang="en">{s.requirement}</p>
-              <p className="sub">验证：{s.check}</p>
+              <details>
+                <summary>检查要点</summary>
+                <p className="sub">{s.check}</p>
+              </details>
               <p>
                 {s.ids.filter((id) => p.done.includes(id)).length}/
                 {s.ids.length} 已掌握
@@ -223,7 +201,7 @@ export function KaratPanel({
                   : "开始训练"}
             </button>
             <button
-              className="cta secondary"
+              className="link"
               disabled={!ready || !weak.length}
               onClick={() => launch(weak.slice(0, 10), label + " · 薄弱题")}
             >
@@ -246,7 +224,6 @@ export function KaratPanel({
                         taskFromLegacy(q.questionType ?? "technical-qa")
                     ]
                   }
-                  {q.karat ? " · " + evidenceLabels[q.karat.evidence] : ""}
                   {p.done.includes(id)
                     ? " · 已掌握"
                     : p.wrong.includes(id)
@@ -255,7 +232,7 @@ export function KaratPanel({
                 </small>
                 <b>{q.title}</b>
               </button>
-              <ArrowRight size={18} />
+              <ArrowRight size={18} aria-hidden="true" />
             </article>
           );
         })}

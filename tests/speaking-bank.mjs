@@ -397,7 +397,7 @@ try {
   await click("英语口语");
   await page.getByText("共 51 题", { exact: true }).waitFor();
   assert.equal(await page.locator(".speaking-item").count(), 51);
-  await page.getByRole("button", { name: "技术表达 21" }).click();
+  await page.getByLabel("口语分类").selectOption("technical");
   await page.getByText("共 21 题", { exact: true }).waitFor();
   await page.getByLabel("搜索口语题").fill("X212");
   await page.getByText("共 1 题", { exact: true }).waitFor();
@@ -412,7 +412,7 @@ try {
   );
   assert.equal(await page.getByText("核心词汇", { exact: true }).count(), 0);
   await click("退出练习");
-  await click("听说跟读");
+  await click("跟读");
   await page.locator(".speaking-item button").first().click();
   const ref = (await library(db, 4)).items.find((e) => e.q.id === "X212").q
     .speaking.repeat;
@@ -454,13 +454,14 @@ try {
   await click("退出练习");
   await click("全部题库");
   await page.locator('input[placeholder="搜索题号、关键词…"]').fill("N01");
+  await click("更多操作 N01");
   await page.getByRole("button", { name: "口述练习 N01", exact: true }).click();
   await page.locator(".mic-pad").waitFor();
   assert.equal(await page.locator(".choice-list").count(), 0);
   await click("退出练习");
   await click("英语口语");
   await page.getByText("共 51 题", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "项目经历 8" }).click();
+  await page.getByLabel("口语分类").selectOption("experience");
   await page.getByText("共 8 题", { exact: true }).waitFor();
   await page.screenshot({ path: "/tmp/bytey33-catalog.png", fullPage: true });
   assert.equal(errors.length, 0, errors.join("\n"));

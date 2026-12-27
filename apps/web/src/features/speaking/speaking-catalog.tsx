@@ -1,4 +1,4 @@
-import { Bookmark, Search, Shuffle } from "lucide-react";
+import { Bookmark, Shuffle } from "lucide-react";
 import type { StudyQuestionSummary } from "../../../../../packages/contracts/study-read";
 import type { Study } from "../../../../../packages/contracts/study";
 import type { Mode } from "../../../../../packages/contracts/speaking";
@@ -7,6 +7,11 @@ import {
   speakingCategoryLabels,
   type SpeakingCategory,
 } from "../../../../../packages/contracts/speaking-question";
+import {
+  ListControls,
+  SearchField,
+  FilterField,
+} from "../../components/list-controls";
 import { shuffled } from "../../lib/course";
 import { VoiceTabs } from "./voice-tabs";
 export function categoryOf(q: StudyQuestionSummary): SpeakingCategory {
@@ -83,59 +88,48 @@ export function SpeakingCatalog({
     <section className="speaking-catalog" aria-labelledby="speaking-title">
       <h1 id="speaking-title">英语口语</h1>
       <VoiceTabs mode={mode} choose={choose} />
-      <p className="sub">
-        {mode === "interview"
-          ? "按面试场景训练真实英文表达；录音后可对照要点或提交评测。"
-          : "练习短句的听辨与复述，转写匹配度不代表发音评分。"}
-      </p>
-      <div className="speaking-categories" role="group" aria-label="口语分类">
-        <button
-          aria-pressed={category === ""}
-          onClick={() => {
-            setCategory("");
-            setTopic("");
-          }}
-        >
-          全部 <span>{items.length}</span>
-        </button>
-        {speakingCategorySchema.options.map((c) => (
-          <button
-            key={c}
-            aria-pressed={category === c}
-            onClick={() => {
-              setCategory(c);
+      <ListControls
+        search={
+          <SearchField value={query} onChange={find} label="搜索口语题" />
+        }
+        active={topic ? 1 : 0}
+        reset={() => setTopic("")}
+        filter={
+          category === "technical" ? (
+            <FilterField label="技术知识点">
+              <select
+                aria-label="技术知识点"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+              >
+                <option value="">全部</option>
+                {technicalTopics.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </FilterField>
+          ) : undefined
+        }
+      >
+        <div className="catalog-select">
+          <select
+            aria-label="口语分类"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value as SpeakingCategory | "");
               setTopic("");
             }}
           >
-            {speakingCategoryLabels[c]}{" "}
-            <span>{items.filter((q) => categoryOf(q) === c).length}</span>
-          </button>
-        ))}
-      </div>
-      {category === "technical" && (
-        <div className="question-type-filter">
-          <select
-            aria-label="技术知识点"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-          >
-            <option value="">全部技术知识点</option>
-            {technicalTopics.map((t) => (
-              <option key={t}>{t}</option>
+            <option value="">全部分类</option>
+            {speakingCategorySchema.options.map((c) => (
+              <option value={c} key={c}>
+                {speakingCategoryLabels[c]}
+              </option>
             ))}
           </select>
         </div>
-      )}
-      <label className="search">
-        <Search />
-        <input
-          value={query}
-          placeholder="搜索题号、关键词…"
-          onChange={(e) => find(e.target.value)}
-          aria-label="搜索口语题"
-        />
-      </label>
-      <div className="row my-5">
+      </ListControls>
+      <div className="list-result-row">
         <b>共 {ordered.length} 题</b>
         {!!ordered.length && (
           <button
@@ -152,7 +146,7 @@ export function SpeakingCatalog({
               )
             }
           >
-            <Shuffle size={18} /> 随机练习
+            <Shuffle size={17} /> 随机练 {Math.min(5, ordered.length)} 题
           </button>
         )}
       </div>
@@ -176,21 +170,15 @@ export function SpeakingCatalog({
           <button
             disabled={!ready}
             onClick={() =>
-              launch(
-                [q.id],
-                mode === "repeat" ? "听说跟读" : q.title,
-                true,
-                mode,
-              )
+              launch([q.id], mode === "repeat" ? "跟读" : q.title, true, mode)
             }
           >
             <small>
-              {q.id} · {speakingCategoryLabels[categoryOf(q)]}
+              {q.id}
+              {!category ? " · " + speakingCategoryLabels[categoryOf(q)] : ""}
               {mode === "interview" && q.speakingSeconds
                 ? " · " + q.speakingSeconds + " 秒"
-                : mode === "repeat"
-                  ? " · 短句"
-                  : ""}
+                : ""}
               {mode === "interview"
                 ? p.done.includes(q.id)
                   ? " · ✓ 已掌握"

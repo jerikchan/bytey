@@ -1,10 +1,6 @@
-import { BookOpen, CheckCircle2, CircleX, Volume2 } from "lucide-react";
+import { CheckCircle2, CircleX, Volume2 } from "lucide-react";
 import type { Entry } from "../../../../../../packages/contracts/contracts";
-import {
-  language,
-  taskType,
-  taskTypeLabels,
-} from "../../../../../../packages/contracts/question";
+import { language } from "../../../../../../packages/contracts/question";
 import { play } from "../../../lib/course";
 import { Region } from "../../../components/region";
 import { VocabularyList } from "./vocabulary-list";
@@ -46,19 +42,16 @@ export function AnswerFeedback({
     );
   return (
     <>
-      <div
-        className={"verdict " + (selected && !correct ? "bad" : "")}
-        role="status"
-      >
-        {!selected ? <BookOpen /> : correct ? <CheckCircle2 /> : <CircleX />}
-        {selected
-          ? correct
+      {selected && (
+        <div className={"verdict " + (!correct ? "bad" : "")} role="status">
+          {correct ? <CheckCircle2 /> : <CircleX />}
+          {correct
             ? "答对了！ +10 XP"
-            : "正确答案：" + correctOptions.join("；")
-          : "参考答案 · 自评"}
-      </div>
+            : "正确答案：" + correctOptions.join("；")}
+        </div>
+      )}
       <section className="feedback-section">
-        <h2>解析</h2>
+        <h2>{selected ? "解析" : "参考答案"}</h2>
         <p className="answer-text">{q.answer}</p>
         {!!q.feedback?.steps?.length && (
           <>
@@ -90,12 +83,21 @@ export function AnswerFeedback({
           <Verification code={q.code} kind={q.verification} />
         </Region>
       )}
+      {q.say && (
+        <details className="spoken" open={oral}>
+          <summary>英文参考回答</summary>
+          <button className="link" disabled={busy} onClick={() => play(q.say)}>
+            <Volume2 size={19} /> 朗读
+          </button>
+          <p lang="en">{q.say}</p>
+        </details>
+      )}
       {oral && q.speaking && (
         <section className="feedback-section speaking-reference">
           <h3>核心词汇</h3>
           <VocabularyList speaking={q.speaking} busy={busy} />
           <details>
-            <summary>可接受的其他回答方向</summary>
+            <summary>其他回答思路</summary>
             <ul>
               {q.speaking.alternatives.map((a, i) => (
                 <li key={i}>{a}</li>
@@ -109,15 +111,6 @@ export function AnswerFeedback({
           )}
         </section>
       )}
-      {q.say && (
-        <details className="spoken" open={oral}>
-          <summary>英文参考回答</summary>
-          <button className="link" disabled={busy} onClick={() => play(q.say)}>
-            <Volume2 size={19} /> 朗读
-          </button>
-          <p lang="en">{q.say}</p>
-        </details>
-      )}
       {unique(q.trap) && (
         <section className="feedback-section">
           <h3>常见陷阱</h3>
@@ -126,7 +119,7 @@ export function AnswerFeedback({
       )}
       {q.followUps?.length || (q.follow && unique(q.follow)) ? (
         <details className="feedback-section">
-          <summary>面试官可能继续问</summary>
+          <summary>面试追问</summary>
           {q.followUps?.length ? (
             q.followUps.map((f, i) => (
               <article key={i} className="follow-up">
@@ -148,13 +141,13 @@ export function AnswerFeedback({
       ) : null}
       {unique(q.extension ?? q.extra) && (
         <details className="feedback-section">
-          <summary>延伸思考</summary>
+          <summary>补充说明</summary>
           <p>{q.extension ?? q.extra}</p>
         </details>
       )}
       {!!q.related?.some((r) => entries[r.id] && !archived.includes(r.id)) && (
         <section className="related-practice feedback-section">
-          <h3>关联练习</h3>
+          <h3>相关题目</h3>
           {q.related
             .filter((r) => entries[r.id] && !archived.includes(r.id))
             .map((r) => {
@@ -162,13 +155,7 @@ export function AnswerFeedback({
               return (
                 <article key={r.id} className="related-item">
                   <small>
-                    {r.id} ·{" "}
-                    {r.relation === "variant"
-                      ? "同考点变式"
-                      : r.relation === "next"
-                        ? "下一阶段"
-                        : "相关考点"}{" "}
-                    · {taskTypeLabels[taskType(linked)]}
+                    {r.id}
                     {linked.difficulty
                       ? " · " +
                         { easy: "简单", medium: "中等", hard: "困难" }[
@@ -185,7 +172,7 @@ export function AnswerFeedback({
                       disabled={round.includes(r.id)}
                       onClick={() => queueRelated(r.id)}
                     >
-                      {round.includes(r.id) ? "已在本轮" : "加入本轮练习"}
+                      {round.includes(r.id) ? "已加入" : "加入练习"}
                     </button>
                   )}
                 </article>

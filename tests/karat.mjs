@@ -181,14 +181,12 @@ try {
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
   await page.goto(base);
-  await page
-    .getByRole("button", { name: "Karat 专项训练 按面试重点直接练习" })
-    .click();
+  await page.getByRole("button", { name: "Karat 专项训练" }).click();
   await page
     .getByRole("heading", { name: "Karat 专项", exact: true })
     .waitFor();
   assert.equal(await page.locator(".karat-panel .item").count(), 20);
-  await page.getByRole("button", { name: /原生 JS · 产品搜索/ }).click();
+  await page.getByLabel("专项训练路径").selectOption("native-js");
   assert((await page.locator(".karat-panel .item").count()) > 30);
   await page
     .locator(".karat-panel .item")
@@ -199,20 +197,19 @@ try {
   await page
     .locator(".related-item")
     .filter({ hasText: "N59" })
-    .getByRole("button", { name: "加入本轮练习" })
+    .getByRole("button", { name: "加入练习" })
     .click();
   await click("已掌握 +10 XP");
   assert.match(await page.locator(".question-meta").innerText(), /N59/);
   await click("退出练习");
-  await page
-    .getByRole("heading", { name: "原生 JS · 产品搜索", exact: true })
-    .waitFor();
-  await click("50 分钟自测");
+  await page.getByLabel("专项训练路径").waitFor();
+  assert.equal(await page.getByLabel("专项训练路径").inputValue(), "native-js");
+  await page.getByLabel("专项训练路径").selectOption("mock");
   assert.equal(await page.locator(".karat-stage").count(), 7);
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   await page.screenshot({ path: "/tmp/bytey36-karat.png", fullPage: true });
   await click("英语口语");
-  await click("听说跟读");
+  await click("跟读");
   await page.getByLabel("搜索口语题").fill("X212");
   const repeat = map.X212.q.speaking.repeat;
   assert.equal(await page.locator(".speaking-preview").textContent(), repeat);
@@ -229,6 +226,7 @@ try {
   assert.equal(progress.voicePractice.X212.repeat, 1);
   await click("全部题库");
   await page.locator('input[placeholder="搜索题号、关键词…"]').fill("N01");
+  await click("更多操作 N01");
   await page.getByRole("button", { name: "口述练习 N01", exact: true }).click();
   await click("查看参考答案");
   await click("完成练习");
@@ -237,6 +235,75 @@ try {
     JSON.parse(localStorage.getItem("bytey-3-guest")),
   );
   assert(!p.done.includes("N01") && p.voicePractice.N01.interview === 1);
+  // The default surface shows search + one filter entry; advanced controls are hidden.
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await click("全部题库");
+  const beforeCount = await page.locator(".list-result-row b").innerText();
+  assert.equal(await page.getByLabel("题目范围").isVisible(), false);
+  await button("筛选").click();
+  await page.getByLabel("题目范围").selectOption("重点 20");
+  assert.equal(
+    await page.locator(".list-result-row b").innerText(),
+    "共 20 题",
+  );
+  await button("完成").click();
+  assert.equal(await page.getByLabel("题目范围").isVisible(), false);
+  await page.locator(".bank-item .item > button").first().click();
+  await click("退出练习");
+  assert.equal(
+    await page.locator(".list-result-row b").innerText(),
+    "共 20 题",
+  );
+  await page.locator(".filter-toggle").click();
+  assert.equal(await page.getByLabel("题目范围").inputValue(), "重点 20");
+  await button("重置筛选").click();
+  assert.equal(
+    await page.locator(".list-result-row b").innerText(),
+    beforeCount,
+  );
+  await page.getByLabel("难度").focus();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.getByLabel("题目范围").isVisible(), false);
+  assert.equal(
+    await page
+      .locator(".filter-toggle")
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  for (const width of [320, 390, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator(".filter-toggle").click();
+    assert(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+      "bank filter overflow " + width,
+    );
+    await page.screenshot({ path: "/tmp/bytey37-bank-" + width + ".png" });
+    await button("完成").click();
+    await click("英语口语");
+    assert.equal(await page.getByLabel("口语分类").isVisible(), true);
+    await page.getByLabel("口语分类").selectOption("technical");
+    assert.equal(await page.getByLabel("技术知识点").isVisible(), false);
+    await page.locator(".filter-toggle").click();
+    const options = await page
+      .getByLabel("技术知识点")
+      .locator("option")
+      .allTextContents();
+    assert(options.length > 1);
+    await page.getByLabel("技术知识点").selectOption({ index: 1 });
+    const n = await page.locator(".speaking-item").count();
+    assert(n > 0 && n <= 21);
+    await button("完成").click();
+    await page.locator(".speaking-item button").first().click();
+    await click("退出练习");
+    assert.equal(await page.getByLabel("口语分类").inputValue(), "technical");
+    assert.equal(await page.locator(".speaking-item").count(), n);
+    assert(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+      "speaking overflow " + width,
+    );
+    await page.screenshot({ path: "/tmp/bytey37-speaking-" + width + ".png" });
+    await click("全部题库");
+  }
   assert.deepEqual(errors, []);
   console.log(
     "Mobile guest: targeted direct answer, queue related, 7-stage mock, repeat and optional oral practice remain independent",

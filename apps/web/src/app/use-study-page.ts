@@ -7,6 +7,10 @@ import type { Mode } from "../../../../packages/contracts/speaking";
 import { date, type Game } from "../lib/course";
 import { useStudy } from "../features/progress/use-study";
 import { initialSocialFailure } from "../../../../packages/query/auth";
+import {
+  defaultQuestionFilters,
+  type QuestionFilters,
+} from "../features/question-bank/question-filters";
 import { useInstall } from "./use-install";
 export function useStudyPage() {
   const [karatGroup, setKaratGroup] = useState<
@@ -25,6 +29,9 @@ export function useStudyPage() {
     [query, find] = useState(""),
     [filter, select] = useState("全部"),
     [shift, rotate] = useState(0);
+  const [bankFilters, setBankFilters] = useState<QuestionFilters>(
+    defaultQuestionFilters,
+  );
   const [today, day] = useState("");
   const { data: snapshot } = useQuery(snapshotOptions);
   const model = useMemo(
@@ -61,6 +68,7 @@ export function useStudyPage() {
   function goto(i: number, f = "全部") {
     void navigate({ to: "/", search: { tab: i } });
     find("");
+    if (i === 1) setBankFilters(defaultQuestionFilters);
     if (i === 3) {
       setOralCategory("");
       setOralTopic("");
@@ -149,6 +157,8 @@ export function useStudyPage() {
     find,
     filter,
     select,
+    bankFilters,
+    setBankFilters,
     shift,
     rotate,
     manifest,

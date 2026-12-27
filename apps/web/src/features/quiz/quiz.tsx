@@ -5,7 +5,6 @@ import {
   language,
   answerMode,
   taskTypeLabels,
-  answerModeLabels,
 } from "../../../../../packages/contracts/question";
 import type { Mode } from "../../../../../packages/contracts/speaking";
 import { Region } from "../../components/region";
@@ -138,20 +137,10 @@ export default function Quiz({
         </button>
       </header>
       <div className="question-meta">
-        <span>
-          {game.name} · {id}
-        </span>
-        <span className="type-chip">
-          {repeat ? "听说跟读" : taskTypeLabels[type]}
-        </span>
-        <span className="type-chip">
-          {answerModeLabels[oral ? "voice" : mode]}
-        </span>
-        {q.difficulty && (
-          <span className="type-chip">
-            {{ easy: "简单", medium: "中等", hard: "困难" }[q.difficulty]}
-          </span>
-        )}
+        {id} · {repeat ? "跟读" : taskTypeLabels[type]}
+        {!repeat && q.difficulty
+          ? " · " + { easy: "简单", medium: "中等", hard: "困难" }[q.difficulty]
+          : ""}
       </div>
       <h1
         ref={heading}
@@ -251,9 +240,7 @@ export default function Quiz({
         </div>
       )}
       {practiceOnly && (
-        <p className="voice-note">
-          仅记录口语练习，不改变技术题掌握度或闯关进度。
-        </p>
+        <p className="voice-note">口语练习单独记录，不影响闯关进度。</p>
       )}
       <footer className="quiz-actions">
         <div className="quiz-action-inner">
