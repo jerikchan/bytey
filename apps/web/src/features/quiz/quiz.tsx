@@ -1,11 +1,12 @@
-import { lazy } from "react";
+import { lazy, useEffect, useRef } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight, Bookmark, Volume2, X } from "lucide-react";
 import { play, type Game } from "../../lib/course";
 import { questionOptions } from "../../../../../packages/query/client";
 import {
   language,
-  questionTypeLabels,
+  taskTypeLabels,
+  answerModeLabels,
 } from "../../../../../packages/contracts/question";
 import type { Mode } from "../../../../../packages/contracts/speaking";
 import { Region } from "../../components/region";
@@ -49,7 +50,10 @@ export default function Quiz({
     oral,
     objective,
     seen,
-    choice,
+    chosen,
+    multiple,
+    mode,
+    correctOptions,
     choose,
     opts,
     correct,
@@ -65,6 +69,8 @@ export default function Quiz({
     errors,
     retry,
   } = vm;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), [id]);
   if (!q)
     return (
       <div className="finish">
@@ -74,7 +80,7 @@ export default function Quiz({
           {game.name} · 本轮通过 {round.length - errors.length} / {round.length}{" "}
           题
         </p>
-        <p className="motto">A little smarter, byte by byte.</p>
+
         <p className="accent">+{(round.length - errors.length) * 10} XP</p>
         {errors.length > 0 && (
           <button className="cta" onClick={retry}>
@@ -119,8 +125,9 @@ export default function Quiz({
         <span>
           {game.name} · {id}
         </span>
+        <span className="type-chip">{taskTypeLabels[type]}</span>
         <span className="type-chip">
-          {questionTypeLabels[oral ? "speaking" : type]}
+          {answerModeLabels[oral ? "voice" : mode]}
         </span>
         {q.difficulty && (
           <span className="type-chip">
@@ -128,28 +135,22 @@ export default function Quiz({
           </span>
         )}
       </div>
-      <h1 lang={id.startsWith("E") ? "zh" : "en"}>
-        {id.startsWith("E") ? q.title : q.en}
+      <h1
+        ref={heading}
+        lang={id.startsWith("E") && !q.taskType ? "zh" : "en"}
+        tabIndex={-1}
+      >
+        {id.startsWith("E") && !q.taskType ? q.title : q.en}
       </h1>
-      {!id.startsWith("E") && (
-        <div className="prompt-tools">
-          <button
-            className="link"
-            disabled={speaking}
-            onClick={() => play(q.en)}
-          >
-            <Volume2 size={18} /> 朗读题目
-          </button>
-          <button
-            className="link"
-            aria-expanded={cn}
-            onClick={() => setCn(!cn)}
-          >
-            {cn ? "隐藏中文" : "查看中文"}
-          </button>
-        </div>
-      )}
-      {(cn || id.startsWith("E")) && (
+      <div className="prompt-tools">
+        <button className="link" disabled={speaking} onClick={() => play(q.en)}>
+          <Volume2 size={18} /> 朗读题目
+        </button>
+        <button className="link" aria-expanded={cn} onClick={() => setCn(!cn)}>
+          {cn ? "隐藏中文" : "查看中文"}
+        </button>
+      </div>
+      {(cn || (id.startsWith("E") && !q.taskType)) && (
         <p className="question-translation">{q.zh}</p>
       )}
       {q.code && (
@@ -162,9 +163,10 @@ export default function Quiz({
       {objective ? (
         <ChoiceAnswer
           options={opts}
-          choice={choice}
+          chosen={chosen}
+          multiple={multiple}
           checked={seen}
-          correct={q.options![0]}
+          correct={correctOptions}
           choose={choose}
         />
       ) : oral ? (
@@ -190,6 +192,7 @@ export default function Quiz({
       ) : (
         <WrittenAnswer
           type={type}
+          mode={mode}
           draft={draft}
           setDraft={setDraft}
           checked={seen}
@@ -201,8 +204,9 @@ export default function Quiz({
             key={id}
             q={q}
             oral={oral}
-            choice={choice}
+            chosen={chosen}
             correct={correct}
+            correctOptions={correctOptions}
             busy={speaking}
           />
         </div>
@@ -212,7 +216,7 @@ export default function Quiz({
           {!seen ? (
             <button
               className="cta w-full"
-              disabled={speaking || (objective && !choice)}
+              disabled={speaking || (objective && !chosen.length)}
               onClick={show}
             >
               {objective ? "检查答案" : "查看参考答案"}

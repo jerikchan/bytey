@@ -9,17 +9,29 @@ const Verification = lazy(() => import("./verification"));
 export function AnswerFeedback({
   q,
   oral,
-  choice,
+  chosen,
+  correctOptions,
   correct,
   busy,
 }: {
   q: Entry["q"];
   oral: boolean;
-  choice: string;
+  chosen: string[];
+  correctOptions: string[];
   correct: boolean;
   busy: boolean;
 }) {
-  const selected = !!choice && !oral;
+  const selected = chosen.length > 0 && !oral;
+  const normalize = (s: string) =>
+    s
+      .trim()
+      .replace(/\s+/g, " ")
+      .replace(/[。.!?？]$/, "");
+  const unique = (s: string) =>
+    s.trim() &&
+    ![q.answer, q.feedback?.summary ?? "", ...(q.feedback?.steps ?? [])].some(
+      (t) => normalize(t) === normalize(s),
+    );
   return (
     <>
       <div
@@ -30,15 +42,12 @@ export function AnswerFeedback({
         {selected
           ? correct
             ? "答对了！ +10 XP"
-            : "正确答案为 " + q.options![0]
+            : "正确答案：" + correctOptions.join("；")
           : "参考答案 · 自评"}
       </div>
       <section className="feedback-section">
-        <h2>核心结论</h2>
-        <p>{q.feedback?.summary ?? q.answer}</p>
-        {q.feedback?.summary && q.feedback.summary !== q.answer && (
-          <p>{q.answer}</p>
-        )}
+        <h2>解析</h2>
+        <p className="answer-text">{q.answer}</p>
         {!!q.feedback?.steps?.length && (
           <>
             <h3>推导过程</h3>
@@ -55,7 +64,7 @@ export function AnswerFeedback({
             {q.feedback.distractors.map((x) => (
               <div
                 key={x.option}
-                className={x.option === choice ? "my-choice" : ""}
+                className={chosen.includes(x.option) ? "my-choice" : ""}
               >
                 <b>{x.option}</b>
                 <p>{x.reason}</p>
@@ -69,25 +78,28 @@ export function AnswerFeedback({
           <Verification code={q.code} kind={q.verification} />
         </Region>
       )}
-      <section className="spoken">
-        <button className="link" disabled={busy} onClick={() => play(q.say)}>
-          <Volume2 size={19} /> 英文参考回答
-        </button>
-        <p lang="en">{q.say}</p>
-      </section>
-      {q.trap && (
+      {q.say && (
+        <details className="spoken" open={oral}>
+          <summary>英文参考回答</summary>
+          <button className="link" disabled={busy} onClick={() => play(q.say)}>
+            <Volume2 size={19} /> 朗读
+          </button>
+          <p lang="en">{q.say}</p>
+        </details>
+      )}
+      {unique(q.trap) && (
         <section className="feedback-section">
           <h3>常见陷阱</h3>
           <p>{q.trap}</p>
         </section>
       )}
-      {q.follow && (
-        <section className="feedback-section">
-          <h3>面试追问</h3>
-          <p>{q.follow}</p>
-        </section>
+      {q.follow && unique(q.follow) && (
+        <details className="feedback-section">
+          <summary>面试追问</summary>
+          <p lang="en">{q.follow}</p>
+        </details>
       )}
-      {q.extra && (
+      {unique(q.extra) && (
         <details>
           <summary>变体与补充</summary>
           <p>{q.extra}</p>

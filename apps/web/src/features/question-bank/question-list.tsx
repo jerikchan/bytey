@@ -9,9 +9,14 @@ import { shuffled } from "../../lib/course";
 import { ListSkeleton } from "../../components/home-skeleton";
 import { VoiceTabs } from "../speaking/voice-tabs";
 import {
-  questionTypeLabels,
-  questionTypeSchema,
-  type QuestionType,
+  taskTypeLabels,
+  taskTypeSchema,
+  answerModeLabels,
+  answerModeSchema,
+  taskFromLegacy,
+  modeFromLegacy,
+  type TaskType,
+  type AnswerMode,
 } from "../../../../../packages/contracts/question";
 const nav = ["学习路径", "全部题库", "错题复习", "英语口语", "学习成就"];
 const panda = "/panda.webp";
@@ -54,22 +59,27 @@ export default function QuestionList({
   const { units, priority, phrases } = manifest;
   const all = units.flatMap((u) => u.lessons.flatMap((l) => l.ids));
   const [visible, setVisible] = useState(50);
-  const [typeFilter, setTypeFilter] = useState<QuestionType | "">(""),
+  const [typeFilter, setTypeFilter] = useState<TaskType | "">(""),
+    [modeFilter, setModeFilter] = useState<AnswerMode | "">(""),
     [topic, setTopic] = useState(""),
     [difficulty, setDifficulty] = useState("");
-  const typeOf = (id: string) =>
+  const legacy = (id: string) =>
     cards[id].questionType ??
     (cards[id].single
       ? "choice"
       : /^E\d/.test(id)
         ? "speaking"
         : "technical-qa");
+  const typeOf = (id: string) =>
+    cards[id].taskType ?? taskFromLegacy(legacy(id));
+  const modeOf = (id: string) =>
+    cards[id].answerMode ?? modeFromLegacy(legacy(id), cards[id].single);
   const topics = [...new Set(data.items.flatMap((q) => q.topics ?? []))].sort(
     (a, b) => a.localeCompare(b, "zh"),
   );
   useEffect(
     () => setVisible(50),
-    [page, query, filter, typeFilter, topic, difficulty],
+    [page, query, filter, typeFilter, modeFilter, topic, difficulty],
   );
   if (!ready && (page === 2 || filter === "收藏" || filter === "已掌握"))
     return progressError ? (
@@ -121,6 +131,7 @@ export default function QuestionList({
       ? matches.filter(
           (id) =>
             (!typeFilter || typeOf(id) === typeFilter) &&
+            (!modeFilter || modeOf(id) === modeFilter) &&
             (!topic || cards[id].topics?.includes(topic)) &&
             (!difficulty ||
               (difficulty === "unrated"
@@ -154,7 +165,7 @@ export default function QuestionList({
       </label>
       {page === 1 && (
         <div className="filters">
-          {["全部", "重点 20", "单选", "收藏", "P0", "已掌握"].map((f) => (
+          {["全部", "重点 20", "收藏", "P0", "已掌握"].map((f) => (
             <button
               key={f}
               className={filter === f ? "on" : ""}
@@ -178,14 +189,26 @@ export default function QuestionList({
       {page === 1 && (
         <div className="question-type-filter">
           <select
-            aria-label="题型"
+            aria-label="考察方式"
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as QuestionType | "")}
+            onChange={(e) => setTypeFilter(e.target.value as TaskType | "")}
           >
-            <option value="">全部题型</option>
-            {questionTypeSchema.options.map((t) => (
+            <option value="">全部考察方式</option>
+            {taskTypeSchema.options.map((t) => (
               <option key={t} value={t}>
-                {questionTypeLabels[t]}
+                {taskTypeLabels[t]}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="作答方式"
+            value={modeFilter}
+            onChange={(e) => setModeFilter(e.target.value as AnswerMode | "")}
+          >
+            <option value="">全部作答方式</option>
+            {answerModeSchema.options.map((m) => (
+              <option key={m} value={m}>
+                {answerModeLabels[m]}
               </option>
             ))}
           </select>
@@ -250,8 +273,8 @@ export default function QuestionList({
             onClick={() => launch([id], cards[id].title, page === 3)}
           >
             <small>
-              {id} · {cards[id].p} ·{" "}
-              {page === 3 ? "英语口语" : questionTypeLabels[typeOf(id)]}{" "}
+              {id} · {cards[id].p} · {taskTypeLabels[typeOf(id)]} ·{" "}
+              {answerModeLabels[page === 3 ? "voice" : modeOf(id)]}{" "}
               {p.done.includes(id) ? " · ✓ 已掌握" : ""}
             </small>
             <b>{cards[id].title}</b>

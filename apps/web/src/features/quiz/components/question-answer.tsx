@@ -1,38 +1,52 @@
 import { useRef } from "react";
-import type { QuestionType } from "../../../../../../packages/contracts/question";
+import type {
+  TaskType,
+  AnswerMode,
+} from "../../../../../../packages/contracts/question";
 export function ChoiceAnswer({
   options,
-  choice,
+  chosen,
+  multiple,
   checked,
   correct,
   choose,
 }: {
   options: string[];
-  choice: string;
+  chosen: string[];
+  multiple: boolean;
   checked: boolean;
-  correct: string;
+  correct: string[];
   choose: (x: string) => void;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
-    <div className="choice-list" role="radiogroup" aria-label="选择答案">
+    <div
+      className="choice-list"
+      role={multiple ? "group" : "radiogroup"}
+      aria-label={multiple ? "选择所有正确答案" : "选择答案"}
+    >
+      {multiple && <p className="sub">可选择多个答案</p>}
       {options.map((o, i) => (
         <button
           ref={(el) => {
             refs.current[i] = el;
           }}
           disabled={checked}
-          role="radio"
-          aria-checked={o === choice}
+          role={multiple ? "checkbox" : "radio"}
+          aria-checked={chosen.includes(o)}
           tabIndex={
-            checked ? -1 : o === choice || (!choice && i === 0) ? 0 : -1
+            checked
+              ? -1
+              : multiple || chosen.includes(o) || (!chosen.length && i === 0)
+                ? 0
+                : -1
           }
           key={o}
           className={
             "option " +
-            (checked && o === correct
+            (checked && correct.includes(o)
               ? "yes"
-              : o === choice
+              : chosen.includes(o)
                 ? checked
                   ? "no"
                   : "picked"
@@ -40,6 +54,7 @@ export function ChoiceAnswer({
           }
           onClick={() => choose(o)}
           onKeyDown={(e) => {
+            if (multiple) return;
             if (
               !["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(
                 e.key,
@@ -58,10 +73,10 @@ export function ChoiceAnswer({
         >
           <b>{"ABCD"[i]}</b>
           <span>{o}</span>
-          {checked && o === correct && (
+          {checked && correct.includes(o) && (
             <span className="option-state">正确</span>
           )}
-          {checked && o === choice && o !== correct && (
+          {checked && chosen.includes(o) && !correct.includes(o) && (
             <span className="option-state">你的答案</span>
           )}
         </button>
@@ -71,16 +86,18 @@ export function ChoiceAnswer({
 }
 export function WrittenAnswer({
   type,
+  mode,
   draft,
   setDraft,
   checked,
 }: {
-  type: QuestionType;
+  type: TaskType;
+  mode: AnswerMode;
   draft: string;
   setDraft: (x: string) => void;
   checked: boolean;
 }) {
-  const coding = type === "coding" || type === "debug";
+  const coding = mode === "code";
   return (
     <section className="written-answer">
       <label htmlFor="question-draft">

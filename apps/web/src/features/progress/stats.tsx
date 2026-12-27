@@ -7,7 +7,8 @@ export function Stats({
   p,
   xp,
   goto,
-}: Pick<StudyView, "ready" | "p" | "xp" | "goto">) {
+  manifest,
+}: Pick<StudyView, "ready" | "p" | "xp" | "goto" | "manifest">) {
   return !ready ? (
     <StatsSkeleton />
   ) : (
@@ -22,7 +23,7 @@ export function Stats({
       </button>
       <button onClick={() => goto(1, "收藏")} aria-label="我的收藏">
         <Bookmark fill="#ff657c" color="#fa5072" />
-        {p.saved.length}
+        {p.saved.filter((id) => !manifest?.archived?.includes(id)).length}
       </button>
     </div>
   );

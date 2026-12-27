@@ -6,6 +6,7 @@ import {
   type Change,
   type Study,
 } from "../../../../packages/contracts/study";
+import { sameSelection } from "../../../../packages/contracts/question";
 import { latest } from "../study/repository";
 import { os, requireUser, deny, bad } from "../../context";
 export const progressRouter = {
@@ -67,7 +68,7 @@ export const progressRouter = {
     const lookup = answers.length
       ? await db
           .prepare(
-            "SELECT q.id,q.version,q.epoch,json_extract(q.payload,'$.options') opts FROM questions q JOIN json_each(?) j ON q.id=json_extract(j.value,'$.id') AND q.version=json_extract(j.value,'$.version')",
+            "SELECT q.id,q.version,q.epoch,json_extract(q.payload,'$.options') opts,json_extract(q.payload,'$.answerMode') answerMode,json_extract(q.payload,'$.correctIndices') correctIndices FROM questions q JOIN json_each(?) j ON q.id=json_extract(j.value,'$.id') AND q.version=json_extract(j.value,'$.version')",
           )
           .bind(JSON.stringify(answers))
           .all<{
@@ -75,6 +76,8 @@ export const progressRouter = {
             version: number;
             epoch: number;
             opts: string | null;
+            answerMode: string | null;
+            correctIndices: string | null;
           }>()
       : null;
     const inserts: ReturnType<D1Database["prepare"]>[] = [];
@@ -88,12 +91,30 @@ export const progressRouter = {
         if (!row) return bad();
         epoch = row.epoch;
         const method = e.method ?? (e.oral ? "voice" : "choice");
-        if (method === "voice") {
+        if (method !== "multiple" && e.choices !== undefined) return bad();
+        if (method === "multiple") {
+          if (
+            e.oral ||
+            e.choice !== -1 ||
+            row.answerMode !== "multiple" ||
+            !row.opts ||
+            !row.correctIndices ||
+            !e.choices
+          )
+            return bad();
+          const options = JSON.parse(row.opts) as string[];
+          if (
+            new Set(e.choices).size !== e.choices.length ||
+            e.choices.some((i) => i < 0 || i >= options.length)
+          )
+            return bad();
+          e.ok = sameSelection(e.choices, JSON.parse(row.correctIndices));
+        } else if (method === "voice") {
           if (!e.oral || e.choice !== -1) return bad();
         } else if (method === "self") {
           if (e.oral || e.choice !== -1 || row.opts) return bad();
         } else {
-          if (e.oral) return bad();
+          if (e.oral || row.answerMode === "multiple") return bad();
           if (
             !row.opts ||
             e.choice < 0 ||

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Bytey staging question bank",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Use staging only. Read /bank-guide.md before modifying a release."
   },
   "servers": [
@@ -149,6 +149,57 @@
                             "debug",
                             "system-design"
                           ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "taskType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "knowledge",
+                            "code-reading",
+                            "coding",
+                            "debug",
+                            "system-design"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "answerMode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "single",
+                            "multiple",
+                            "text",
+                            "code",
+                            "voice"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "correctIndices": {
+                      "anyOf": [
+                        {
+                          "minItems": 2,
+                          "maxItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 3
+                          }
                         },
                         {
                           "type": "null"
@@ -363,6 +414,13 @@
                   "type": "string",
                   "pattern": "^[A-Z][A-Z0-9-]{1,23}$"
                 }
+              },
+              "archived": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9-]{1,23}$"
+                }
               }
             },
             "required": [
@@ -474,6 +532,36 @@
               "debug",
               "system-design"
             ]
+          },
+          "taskType": {
+            "type": "string",
+            "enum": [
+              "knowledge",
+              "code-reading",
+              "coding",
+              "debug",
+              "system-design"
+            ]
+          },
+          "answerMode": {
+            "type": "string",
+            "enum": [
+              "single",
+              "multiple",
+              "text",
+              "code",
+              "voice"
+            ]
+          },
+          "correctIndices": {
+            "minItems": 2,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            }
           },
           "codeLanguage": {
             "type": "string",
@@ -795,6 +883,12 @@
                           }
                         },
                         "phrases": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "archived": {
                           "type": "array",
                           "items": {
                             "type": "string"

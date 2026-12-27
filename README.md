@@ -16,9 +16,18 @@ pnpm test
 pnpm run test:ui
 pnpm run test:voice
 pnpm run test:ux
+pnpm run test:editorial
 ```
 
 构建会生成 API 规范、Worker 模块和 out 静态目录。Linux 默认使用打包的无头 Chromium，其他系统可指定 CHROME_BIN。语音回归使用模拟模型，避免测试消耗真实 AI 配额。执行 `pnpm dev` 会在本机启动带 178 道初始题的临时验收站点，仅使用本地数据库。先运行一次 build，源文件变化后重新构建、启动。开发服务器重启会清空本地练习数据。
+
+## v3.2 题库与作答体验（仅验收环境）
+
+- 考察类型与作答方式分离：知识理解、代码阅读、编程实现、Debug、系统设计 × 单选、多选、文本、代码、口述；实际组合按题目需求选择，旧题型字段保留兼容。
+- 多选使用显式正确项索引、服务端精确集合判分、可键盘操作的选择控件；提交后显示结果、主要解析和按需展开的追问及英文答案。文本和编码仍为自评，不宣称自动代码判题。
+- 审校初始 178 题，新增 X101–X120 语义化标签、可访问性树、Screen Reader、ARIA、键盘操作及动态内容专项。五道重叠题归档，保留题目版本、原作答和恢复能力。新快照 198 道存储，193 道活跃。
+- 结构化补丁见 `packages/database/unslop-draft.ts`，新增原创题见 `packages/database/accessibility-questions.ts`。AI 仍通过已有 OpenAPI / guide / SKILL.md 操作，支持归档和恢复；不新增 CLI 或 MCP。
+- 浏览器回归验证语义映射、可访问名称和焦点顺序，不等价于真实 VoiceOver/NVDA/JAWS 播报测试。题库审校并非每题跨浏览器实测；正式发布前请验收。
 
 ## v3.1 题目 UX（仅验收环境）
 

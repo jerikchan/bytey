@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cardSchema, type Entry } from "./schemas";
-import { questionIssues } from "./question";
+import { questionIssues, answerMode } from "./question";
 const key = cardSchema.shape.id;
 const nonempty = z.string().trim().min(1);
 export const courseSchema = z.strictObject({
@@ -17,6 +17,7 @@ export const courseSchema = z.strictObject({
     .max(1000),
   priority: z.array(key),
   phrases: z.array(key).min(1),
+  archived: z.array(key).optional(),
 });
 export type Course = z.infer<typeof courseSchema>;
 export type Library = Course & { revision: number; items: Entry[] };
@@ -33,6 +34,9 @@ export const patchSchema = z.strictObject({
         verification: cardSchema.shape.verification.nullable(),
         feedback: cardSchema.shape.feedback.nullable(),
         questionType: cardSchema.shape.questionType.nullable(),
+        taskType: cardSchema.shape.taskType.nullable(),
+        answerMode: cardSchema.shape.answerMode.nullable(),
+        correctIndices: cardSchema.shape.correctIndices.nullable(),
         codeLanguage: cardSchema.shape.codeLanguage.nullable(),
         difficulty: cardSchema.shape.difficulty.nullable(),
         topics: cardSchema.shape.topics.nullable(),
@@ -76,6 +80,7 @@ export function plan(before: Library, raw: unknown) {
       units: before.units,
       phrases: before.phrases,
       priority: before.priority,
+      archived: before.archived,
     },
   );
   const entries = new Map(before.items.map((e) => [e.q.id, e]));
@@ -88,6 +93,18 @@ export function plan(before: Library, raw: unknown) {
         slots.set(id, slot);
       }),
     );
+  // Archived questions stay in the immutable snapshot/export and can be restored
+  // by changing course membership. They occupy one non-learning slot.
+  const archived = new Set(course.archived ?? []);
+  const archivedSlot = course.units.flatMap((u) => u.lessons).length;
+  for (const id of course.archived ?? []) {
+    if (slots.has(id)) throw Error("Duplicate placement " + id);
+    slots.set(id, archivedSlot);
+  }
+  for (const id of [...course.priority, ...course.phrases]) {
+    if (archived.has(id))
+      throw Error("Unassigned active priority/phrase " + id);
+  }
   const revision = before.revision + 1,
     changed = new Set<string>(),
     diff: any[] = [];
@@ -102,6 +119,9 @@ export function plan(before: Library, raw: unknown) {
       "verification",
       "feedback",
       "questionType",
+      "taskType",
+      "answerMode",
+      "correctIndices",
       "codeLanguage",
       "difficulty",
       "topics",
@@ -122,7 +142,13 @@ export function plan(before: Library, raw: unknown) {
       c.impact === "major" ||
       fields.includes("code") ||
       Boolean(old.q.options?.length) !== Boolean(q.options?.length) ||
-      old.q.options?.[0] !== q.options?.[0];
+      old.q.options?.[0] !== q.options?.[0] ||
+      ((old.q.answerMode || q.answerMode) &&
+        answerMode(old.q) !== answerMode(q)) ||
+      JSON.stringify(old.q.correctIndices) !==
+        JSON.stringify(q.correctIndices) ||
+      (answerMode(q) === "multiple" &&
+        JSON.stringify(old.q.options) !== JSON.stringify(q.options));
     const epoch = reset ? revision : old!.epoch!;
     entries.set(c.id, { q, version: revision, slot: slots.get(q.id)!, epoch });
     diff.push({
@@ -136,11 +162,14 @@ export function plan(before: Library, raw: unknown) {
   if (
     !changed.size &&
     JSON.stringify(course) ===
-      JSON.stringify({
-        units: before.units,
-        priority: before.priority,
-        phrases: before.phrases,
-      })
+      JSON.stringify(
+        courseSchema.parse({
+          units: before.units,
+          priority: before.priority,
+          phrases: before.phrases,
+          archived: before.archived,
+        }),
+      )
   )
     throw Error("No changes");
   for (const id of [...slots.keys(), ...course.priority, ...course.phrases])

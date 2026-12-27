@@ -1,8 +1,13 @@
 import { useState, useRef, useEffect } from "react";
 import type { Entry } from "../../../../../packages/contracts/contracts";
-import { questionType } from "../../../../../packages/contracts/question";
+import {
+  taskType,
+  answerMode,
+  correctIndexes,
+  sameSelection,
+} from "../../../../../packages/contracts/question";
 import { shuffled, type Game } from "../../lib/course";
-type Method = "choice" | "self" | "voice";
+type Method = "choice" | "multiple" | "self" | "voice";
 export type Mark = (
   id: string,
   ok: boolean,
@@ -11,6 +16,7 @@ export type Mark = (
   ms: number,
   version: number,
   method?: Method,
+  choices?: number[],
 ) => void;
 export function useQuiz(
   game: Game,
@@ -19,7 +25,8 @@ export function useQuiz(
 ) {
   const [speaking, setSpeaking] = useState(false),
     [at, setAt] = useState(0),
-    [choice, choose] = useState(""),
+    [choice, chooseSingle] = useState(""),
+    [selected, setSelected] = useState<string[]>([]),
     [seen, reveal] = useState(false),
     [cn, setCn] = useState(false),
     [errors, miss] = useState<string[]>([]),
@@ -35,24 +42,42 @@ export function useQuiz(
   const id = round[at],
     entry = entries[id],
     q = entry?.q,
-    type = q ? questionType(q) : "technical-qa";
-  const oral = game.oral || type === "speaking";
-  const objective = !oral && !!q?.options?.length;
-  const correct = q?.options?.[0] === choice;
+    type = q ? taskType(q) : "knowledge";
+  const mode = q ? answerMode(q) : "text";
+  const oral = game.oral || mode === "voice";
+  const multiple = !oral && mode === "multiple";
+  const objective = !oral && (mode === "single" || multiple);
+  const chosen = multiple ? selected : choice ? [choice] : [];
+  const indices = chosen.map((o) => q?.options?.indexOf(o) ?? -1);
+  const correct = !!q && sameSelection(indices, correctIndexes(q));
+  const correctOptions = q ? correctIndexes(q).map((i) => q.options![i]) : [];
+  const choose = (value: string) =>
+    multiple
+      ? setSelected((prev) =>
+          prev.includes(value)
+            ? prev.filter((x) => x !== value)
+            : [...prev, value],
+        )
+      : chooseSingle(value);
+  const clearChoice = () => {
+    chooseSingle("");
+    setSelected([]);
+  };
   const fb = useRef<HTMLDivElement>(null);
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
   function show() {
-    if (!q || seen || speaking || (objective && !choice)) return;
+    if (!q || seen || speaking || (objective && !chosen.length)) return;
     if (objective && !recorded.current) {
       recorded.current = true;
       mark(
         id,
         correct,
         false,
-        q.options!.indexOf(choice),
+        multiple ? -1 : indices[0],
         elapsed(),
         entry.version,
-        "choice",
+        multiple ? "multiple" : "choice",
+        multiple ? indices : undefined,
       );
     }
     reveal(true);
@@ -74,7 +99,7 @@ export function useQuiz(
     setAt(at + 1);
     reveal(false);
     setCn(false);
-    choose("");
+    clearChoice();
     setDraft("");
     setOpts(shuffled(entries[round[at + 1]]?.q.options || []));
     window.scrollTo(0, 0);
@@ -87,7 +112,7 @@ export function useQuiz(
     miss([]);
     setAt(0);
     reveal(false);
-    choose("");
+    clearChoice();
     setDraft("");
     setOpts(shuffled(entries[errors[0]].q.options || []));
     window.scrollTo(0, 0);
@@ -110,6 +135,10 @@ export function useQuiz(
     entry,
     q,
     type,
+    mode,
+    multiple,
+    chosen,
+    correctOptions,
     oral,
     objective,
     correct,

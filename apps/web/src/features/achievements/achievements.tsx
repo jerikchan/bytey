@@ -22,6 +22,7 @@ export default function Achievements({
   "manifest" | "ready" | "p" | "all" | "xp" | "cloud" | "launch"
 > & { children: ReactNode }) {
   if (!manifest) return null;
+  const completed = all.filter((id) => p.done.includes(id)).length;
   return (
     <>
       {" "}
@@ -29,9 +30,9 @@ export default function Achievements({
       {ready ? (
         <section className="panel my-6">
           <h2>
-            已掌握 {p.done.length} / {all.length} 题
+            已掌握 {completed} / {all.length} 题
           </h2>
-          {bar(p.done.length, all.length)}
+          {bar(completed, all.length)}
           <div className="row mt-4">
             <b>{xp} XP</b>
             <span>连续学习 {ready ? streak(p) : 0} 天</span>

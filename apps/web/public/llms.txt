@@ -6,4 +6,4 @@
 
 - [API 操作指南](https://bytey-staging.jerikchan.workers.dev/bank-guide.md)
 - [OpenAPI 3.1](https://bytey-staging.jerikchan.workers.dev/openapi.json)
-- [Agent workflow](https://github.com/jerikchan/bytey/blob/feature/bytey-v3.1-ux/.agents/skills/bytey-bank/SKILL.md)
+- [Agent workflow](https://github.com/jerikchan/bytey/blob/feature/bytey-v3.2-unslop/.agents/skills/bytey-bank/SKILL.md)

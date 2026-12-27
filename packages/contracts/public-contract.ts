@@ -33,6 +33,8 @@ export const publicContract = {
                 zh: true,
                 p: true,
                 questionType: true,
+                taskType: true,
+                answerMode: true,
                 topics: true,
                 difficulty: true,
               })

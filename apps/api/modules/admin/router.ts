@@ -19,36 +19,66 @@ export const adminRouter = {
     const { q, slot, version, base, reset } = input;
     const current = await library(db, await latest(db));
     if (base !== current.revision) throw new ORPCError("CONFLICT");
-    const { units, priority, phrases } = structuredClone(current);
+    const {
+      units,
+      priority,
+      phrases,
+      archived = [],
+    } = structuredClone(current);
     const lessons = units.flatMap((u) => u.lessons);
-    if (!lessons[slot]) return bad();
-    if (!lessons[slot].ids.includes(q.id)) {
+    if (slot > lessons.length || (!version && slot === lessons.length))
+      return bad();
+    let archive = archived.filter((id) => id !== q.id);
+    if (slot === lessons.length) {
+      for (const l of lessons) l.ids = l.ids.filter((id) => id !== q.id);
+      archive.push(q.id);
+      // Do not leave an empty lesson or hide a priority/phrase silently.
+      if (priority.includes(q.id) || phrases.includes(q.id)) return bad();
+    } else if (!lessons[slot].ids.includes(q.id)) {
       for (const l of lessons) l.ids = l.ids.filter((id) => id !== q.id);
       lessons[slot].ids.push(q.id);
     }
     const { id, ...set } = q;
+    const existing = current.items.find((e) => e.q.id === id);
+    if ((existing?.version ?? 0) !== version) throw new ORPCError("CONFLICT");
+    const previous = existing?.q;
+    const edited =
+      !previous ||
+      [...new Set([...Object.keys(previous), ...Object.keys(q)])].some(
+        (key) => JSON.stringify(previous[key]) !== JSON.stringify(q[key]),
+      );
     try {
       const p = plan(current, {
         base,
         reason: "Admin " + id,
-        course: { units, priority, phrases },
-        changes: [
-          {
-            id,
-            version,
-            impact: reset ? "major" : "minor",
-            set: {
-              ...set,
-              options: q.options ?? null,
-              verification: q.verification ?? null,
-              questionType: q.questionType ?? null,
-              codeLanguage: q.codeLanguage ?? null,
-              difficulty: q.difficulty ?? null,
-              topics: q.topics ?? null,
-              feedback: q.feedback ?? null,
-            },
-          },
-        ],
+        course: {
+          units,
+          priority,
+          phrases,
+          archived: archive.length ? archive : undefined,
+        },
+        changes: !edited
+          ? []
+          : [
+              {
+                id,
+                version,
+                impact: reset ? "major" : "minor",
+                set: {
+                  ...set,
+                  options: q.options ?? null,
+                  verification: q.verification ?? null,
+                  questionType: q.questionType ?? null,
+                  taskType: q.taskType ?? null,
+                  answerMode: q.answerMode ?? null,
+                  correctIndices: q.correctIndices ?? null,
+                  codeLanguage: q.codeLanguage ?? null,
+                  difficulty: q.difficulty ?? null,
+                  topics: q.topics ?? null,
+                  feedback: q.feedback ?? null,
+                },
+              },
+            ],
       });
       await db.batch(
         statements(p, user.id).map((s) => db.prepare(s.sql).bind(...s.params)),

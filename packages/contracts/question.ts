@@ -44,11 +44,82 @@ export const questionTypeLabels: Record<QuestionType, string> = {
   debug: "Debug 排错",
   "system-design": "场景设计",
 };
+// v3.2: what is assessed and how the learner responds are orthogonal.
+export const taskTypeSchema = z.enum([
+  "knowledge",
+  "code-reading",
+  "coding",
+  "debug",
+  "system-design",
+]);
+export const answerModeSchema = z.enum([
+  "single",
+  "multiple",
+  "text",
+  "code",
+  "voice",
+]);
+export type TaskType = z.infer<typeof taskTypeSchema>;
+export type AnswerMode = z.infer<typeof answerModeSchema>;
+export const taskTypeLabels: Record<TaskType, string> = {
+  knowledge: "知识理解",
+  "code-reading": "代码阅读",
+  coding: "编程实现",
+  debug: "Debug 排错",
+  "system-design": "系统设计",
+};
+export const answerModeLabels: Record<AnswerMode, string> = {
+  single: "单选",
+  multiple: "多选",
+  text: "文本回答",
+  code: "代码作答",
+  voice: "英语口述",
+};
+export function taskFromLegacy(type: QuestionType): TaskType {
+  return type === "choice" || type === "technical-qa" || type === "speaking"
+    ? "knowledge"
+    : type;
+}
+export function modeFromLegacy(
+  type: QuestionType,
+  options: boolean,
+): AnswerMode {
+  return type === "speaking"
+    ? "voice"
+    : options
+      ? "single"
+      : type === "coding" || type === "debug"
+        ? "code"
+        : "text";
+}
+export function taskType(q: CardShape): TaskType {
+  return q.taskType ?? taskFromLegacy(questionType(q));
+}
+export function answerMode(q: CardShape): AnswerMode {
+  return q.answerMode ?? modeFromLegacy(questionType(q), !!q.options?.length);
+}
+export function correctIndexes(q: CardShape): number[] {
+  return answerMode(q) === "multiple"
+    ? (q.correctIndices ?? [])
+    : q.options?.length
+      ? [0]
+      : [];
+}
+export function sameSelection(a: number[], b: number[]): boolean {
+  return (
+    a.length === b.length &&
+    new Set(a).size === a.length &&
+    a.every((i) => b.includes(i))
+  );
+}
 type CardShape = {
   id: string;
   code?: string;
   options?: string[];
   questionType?: QuestionType;
+  taskType?: TaskType;
+  answerMode?: AnswerMode;
+  correctIndices?: number[];
   codeLanguage?: CodeLanguage;
   verification?: z.infer<typeof verificationSchema>;
   feedback?: z.infer<typeof feedbackSchema>;
@@ -83,9 +154,35 @@ export function language(code: string): CodeLanguage {
 // schemas remain composable. Validate the merged final card before publishing.
 export function questionIssues(q: CardShape) {
   const issues: string[] = [];
-  if (q.questionType === "choice" && !q.options?.length)
+  if (Boolean(q.taskType) !== Boolean(q.answerMode))
+    issues.push("taskType and answerMode must be set together");
+  if (q.answerMode) {
+    const objective = q.answerMode === "single" || q.answerMode === "multiple";
+    if (objective !== Boolean(q.options?.length))
+      issues.push(
+        "objective modes require options; other modes forbid options",
+      );
+    if (q.answerMode === "multiple") {
+      const indices = q.correctIndices ?? [];
+      if (
+        indices.length < 2 ||
+        indices.length >= (q.options?.length ?? 0) ||
+        new Set(indices).size !== indices.length ||
+        indices.some(
+          (i) => !Number.isInteger(i) || i < 0 || i >= (q.options?.length ?? 0),
+        )
+      )
+        issues.push(
+          "multiple requires at least two correct and one incorrect option, unique valid indices",
+        );
+    } else if (q.correctIndices)
+      issues.push("correctIndices only for multiple");
+  } else if (q.correctIndices)
+    issues.push("correctIndices requires multiple mode");
+  if (!q.answerMode && q.questionType === "choice" && !q.options?.length)
     issues.push("choice requires options");
   if (
+    !q.answerMode &&
     q.questionType &&
     !["choice", "code-reading"].includes(q.questionType) &&
     q.options?.length
@@ -93,7 +190,7 @@ export function questionIssues(q: CardShape) {
     issues.push("options require choice or code-reading");
   if (
     q.verification &&
-    (questionType(q) !== "code-reading" ||
+    (taskType(q) !== "code-reading" ||
       !q.code ||
       (q.verification === "html"
         ? q.codeLanguage !== "html"
@@ -104,7 +201,10 @@ export function questionIssues(q: CardShape) {
     );
   if (
     q.feedback?.distractors?.some(
-      (x) => !q.options?.slice(1).includes(x.option),
+      (x) =>
+        !q.options?.some(
+          (o, i) => o === x.option && !correctIndexes(q).includes(i),
+        ),
     )
   )
     issues.push("distractor must match an incorrect option");

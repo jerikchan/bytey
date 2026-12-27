@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   questionTypeSchema,
+  taskTypeSchema,
+  answerModeSchema,
   codeLanguageSchema,
   difficultySchema,
   verificationSchema,
@@ -21,7 +23,8 @@ export const changeSchema = z.discriminatedUnion("kind", [
     choice: z.int().min(-1).max(3),
     ok: z.boolean(),
     oral: z.boolean(),
-    method: z.enum(["choice", "self", "voice"]).optional(),
+    method: z.enum(["choice", "multiple", "self", "voice"]).optional(),
+    choices: z.array(z.int().min(0).max(3)).min(1).max(4).optional(),
     ms: z.int().min(0).max(86400000),
   }),
   z.object({ ...base, kind: z.literal("save"), id: idSchema, on: z.boolean() }),
@@ -47,6 +50,9 @@ export const cardSchema = z.object({
   p: z.enum(["P0", "P1", "P2", "P3"]),
   kind: z.enum(["A", "B", "C", "D"]),
   questionType: questionTypeSchema.optional(),
+  taskType: taskTypeSchema.optional(),
+  answerMode: answerModeSchema.optional(),
+  correctIndices: z.array(z.int().min(0).max(3)).min(2).max(3).optional(),
   codeLanguage: codeLanguageSchema.optional(),
   difficulty: difficultySchema.optional(),
   topics: z.array(required.max(80)).max(8).optional(),

@@ -65,7 +65,9 @@ export default function StudyPage() {
     <AppShell
       page={page}
       goto={goto}
-      wrongCount={p.wrong.length}
+      wrongCount={
+        p.wrong.filter((id) => !manifest?.archived?.includes(id)).length
+      }
       settings={() => pop("学习设置")}
       stats={<Stats {...vm} />}
       right={page === 4 ? <UnitProgress {...vm} /> : widgets}

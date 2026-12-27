@@ -1,11 +1,17 @@
 import { Upload, Save } from "lucide-react";
 import type { WorkspaceModel } from "./use-workspace";
 import {
-  questionTypeSchema,
-  questionTypeLabels,
+  taskTypeSchema,
+  taskTypeLabels,
+  answerModeSchema,
+  answerModeLabels,
+  taskType,
+  answerMode,
+  correctIndexes,
+  type TaskType,
+  type AnswerMode,
   codeLanguageSchema,
   difficultySchema,
-  type QuestionType,
   type CodeLanguage,
 } from "../../../../../packages/contracts/question";
 const fields = {
@@ -118,20 +124,43 @@ export function QuestionEditor({
       </label>
       <div className="grid">
         <label>
-          题型
+          考察方式
           <select
-            value={q.questionType ?? ""}
+            value={taskType(q)}
             onChange={(e) =>
               change({
-                questionType: (e.target.value || undefined) as
-                  QuestionType | undefined,
+                taskType: e.target.value as TaskType,
+                answerMode: answerMode(q),
               })
             }
           >
-            <option value="">旧版自动识别</option>
-            {questionTypeSchema.options.map((t) => (
-              <option key={t} value={t}>
-                {questionTypeLabels[t]}
+            {taskTypeSchema.options.map((t) => (
+              <option value={t} key={t}>
+                {taskTypeLabels[t]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          作答方式
+          <select
+            value={answerMode(q)}
+            onChange={(e) => {
+              const mode = e.target.value as AnswerMode;
+              change({
+                taskType: taskType(q),
+                answerMode: mode,
+                correctIndices:
+                  mode === "multiple" ? q.correctIndices : undefined,
+                ...(!["single", "multiple"].includes(mode)
+                  ? { options: undefined, feedback: undefined }
+                  : {}),
+              });
+            }}
+          >
+            {answerModeSchema.options.map((m) => (
+              <option value={m} key={m}>
+                {answerModeLabels[m]}
               </option>
             ))}
           </select>
@@ -211,7 +240,7 @@ export function QuestionEditor({
         </label>
       ))}
       <label>
-        单选项 · 每行一项，第一项为正确答案，无选项时按题型自评
+        选项 · 每行一项（单选第一项正确，多选在下方勾选）
         <textarea
           rows={4}
           value={q.options?.join("\n") || ""}
@@ -222,6 +251,27 @@ export function QuestionEditor({
           }
         />
       </label>
+      {answerMode(q) === "multiple" && (
+        <fieldset>
+          <legend>多选正确项</legend>
+          {(q.options ?? []).map((o, i) => (
+            <label key={i}>
+              <input
+                type="checkbox"
+                checked={q.correctIndices?.includes(i) ?? false}
+                onChange={(e) =>
+                  change({
+                    correctIndices: e.target.checked
+                      ? [...(q.correctIndices ?? []), i].sort((a, b) => a - b)
+                      : (q.correctIndices ?? []).filter((x) => x !== i),
+                  })
+                }
+              />
+              {o}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <details>
         <summary>结构化解析（可选）</summary>
         <label>
@@ -254,32 +304,34 @@ export function QuestionEditor({
             }
           />
         </label>
-        {q.options?.slice(1).map((option) => (
-          <label key={option}>
-            错误选项：{option}
-            <textarea
-              value={
-                q.feedback?.distractors?.find((x) => x.option === option)
-                  ?.reason ?? ""
-              }
-              onChange={(e) =>
-                change({
-                  feedback: {
-                    ...q.feedback,
-                    distractors: [
-                      ...(q.feedback?.distractors ?? []).filter(
-                        (x) => x.option !== option,
-                      ),
-                      ...(e.target.value
-                        ? [{ option, reason: e.target.value }]
-                        : []),
-                    ],
-                  },
-                })
-              }
-            />
-          </label>
-        ))}
+        {q.options
+          ?.filter((_, i) => !correctIndexes(q).includes(i))
+          .map((option) => (
+            <label key={option}>
+              错误选项：{option}
+              <textarea
+                value={
+                  q.feedback?.distractors?.find((x) => x.option === option)
+                    ?.reason ?? ""
+                }
+                onChange={(e) =>
+                  change({
+                    feedback: {
+                      ...q.feedback,
+                      distractors: [
+                        ...(q.feedback?.distractors ?? []).filter(
+                          (x) => x.option !== option,
+                        ),
+                        ...(e.target.value
+                          ? [{ option, reason: e.target.value }]
+                          : []),
+                      ],
+                    },
+                  })
+                }
+              />
+            </label>
+          ))}
         <button onClick={() => change({ feedback: undefined })}>
           清除结构化解析
         </button>

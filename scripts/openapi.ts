@@ -6,8 +6,12 @@ const root = "./apps/web/public/";
 const ref = (name: string) => ({ $ref: "#/components/schemas/" + name });
 const integer = { type: "integer", minimum: 1 },
   string = { type: "string" };
-function obj(properties: Record<string, unknown>) {
-  return { type: "object", required: Object.keys(properties), properties };
+function obj(properties: Record<string, unknown>, optional: string[] = []) {
+  return {
+    type: "object",
+    required: Object.keys(properties).filter((k) => !optional.includes(k)),
+    properties,
+  };
 }
 const receipt = obj({
   base: integer,
@@ -59,7 +63,7 @@ const api = {
   openapi: "3.1.0",
   info: {
     title: "Bytey staging question bank",
-    version: "1.1.0",
+    version: "1.2.0",
     description:
       "Use staging only. Read /bank-guide.md before modifying a release.",
   },
@@ -105,21 +109,25 @@ const api = {
               version: integer,
               referencedBy: { type: "array", items: string },
             }),
-            obj({
-              revision: integer,
-              units: { type: "array", items: { type: "object" } },
-              items: {
-                type: "array",
-                items: obj({
-                  q: ref("Question"),
-                  version: integer,
-                  epoch: integer,
-                  slot: { type: "integer" },
-                }),
+            obj(
+              {
+                revision: integer,
+                units: { type: "array", items: { type: "object" } },
+                items: {
+                  type: "array",
+                  items: obj({
+                    q: ref("Question"),
+                    version: integer,
+                    epoch: integer,
+                    slot: { type: "integer" },
+                  }),
+                },
+                priority: { type: "array", items: string },
+                phrases: { type: "array", items: string },
+                archived: { type: "array", items: string },
               },
-              priority: { type: "array", items: string },
-              phrases: { type: "array", items: string },
-            }),
+              ["archived"],
+            ),
           ],
         },
         undefined,

@@ -123,7 +123,10 @@ bank.post("/v1/preview", async (c) => {
     const { base, target, reason } = rollbackInput.parse(input);
     if (base !== rev || target >= base)
       return c.json({ error: "invalid_rollback_or_stale_base" }, 409);
-    const { units, phrases, priority, items } = await library(db, target);
+    const { units, phrases, priority, archived, items } = await library(
+      db,
+      target,
+    );
     const rows = items.map((e) => ({
       id: e.q.id,
       version: e.version,
@@ -144,7 +147,7 @@ bank.post("/v1/preview", async (c) => {
         diff.push({ id: x.q.id, from: x.version, to: 0, reset: true });
     p = {
       base,
-      course: { units, phrases, priority },
+      course: { units, phrases, priority, archived },
       rows,
       diff,
       affected: {},
