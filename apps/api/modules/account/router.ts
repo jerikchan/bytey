@@ -66,17 +66,6 @@ authHttp.get("/callback/:provider", async (c) => {
   if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
   return auth(c.env, c.req.raw).handler(c.req.raw);
 });
-authHttp.get("/callback/:provider/oauth-proxy", async (c) => {
-  const provider = c.req.param("provider") as SocialProvider;
-  if ((provider !== "github" && provider !== "google") || !providerStatus(c.env, new URL(c.req.url).origin)[provider])
-    return c.json({ error: "此登录方式暂不可用" }, 404);
-  if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
-  const response = await auth(c.env, c.req.raw).handler(c.req.raw);
-  const headers = new Headers(response.headers);
-  headers.set("Referrer-Policy", "no-referrer");
-  headers.set("Cache-Control", "private, no-store");
-  return new Response(response.body, { status: response.status, headers });
-});
 authHttp.on(
   "POST",
   ["/sign-up/email", "/sign-in/email", "/sign-out"],

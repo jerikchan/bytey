@@ -1,5 +1,4 @@
 import { betterAuth } from "better-auth/minimal";
-import { oAuthProxy } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "../database/schema";
@@ -51,7 +50,6 @@ export function auth(env: Env, request: Request) {
       protocol: new URL(origin).protocol === "https:" ? "https" : "http",
     },
     trustedOrigins: origins,
-    plugins: [oAuthProxy({ productionURL: env.BETTER_AUTH_URL, currentURL: origin })],
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(drizzle(env.DB, { schema }), {
       provider: "sqlite",
