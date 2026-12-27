@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth/minimal";
+import { oAuthProxy } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "../database/schema";
@@ -28,12 +29,12 @@ export function providerStatus(env: Env, origin = env.BETTER_AUTH_URL) {
   return {
     github:
       enabled &&
-      origin === new URL(env.BETTER_AUTH_URL).origin &&
+      trustedOrigins(env).includes(origin) &&
       !!env.GITHUB_CLIENT_ID?.trim() &&
       !!env.GITHUB_CLIENT_SECRET?.trim(),
     google:
       enabled &&
-      origin === new URL(env.BETTER_AUTH_URL).origin &&
+      trustedOrigins(env).includes(origin) &&
       !!env.GOOGLE_CLIENT_ID?.trim() &&
       !!env.GOOGLE_CLIENT_SECRET?.trim(),
   };
@@ -49,7 +50,8 @@ export function auth(env: Env, request: Request) {
       allowedHosts: [new URL(origin).host],
       protocol: new URL(origin).protocol === "https:" ? "https" : "http",
     },
-    trustedOrigins: [origin],
+    trustedOrigins: origins,
+    plugins: [oAuthProxy({ productionURL: env.BETTER_AUTH_URL, currentURL: origin })],
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(drizzle(env.DB, { schema }), {
       provider: "sqlite",
