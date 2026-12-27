@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { seed } from "../packages/database/fixture";
 export async function local(
   script = readFileSync("apps/api/dist/worker.mjs", "utf8"),
+  bindings: Record<string, string> = {},
 ) {
   const port = 4452,
     base = "http://127.0.0.1:" + port;
@@ -18,6 +19,7 @@ export async function local(
       bindings: {
         BETTER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
         BETTER_AUTH_URL: base,
+        ...bindings,
       },
       assets: {
         directory: "out",

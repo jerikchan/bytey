@@ -3,14 +3,45 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const c = await caches.open(nameKey);
-      await c.addAll(
-        precache.map(
-          (u) => new Request(u, { cache: u === "/" ? "reload" : "default" }),
-        ),
-      );
-      await self.skipWaiting();
+      try {
+        const results = await Promise.allSettled(
+          precache.map(async (u) => {
+            const res = await fetch(
+              new Request(u, { cache: u === "/" ? "reload" : "default" }),
+            );
+            const mime = res.headers.get("content-type") || "";
+            if (
+              !res.ok ||
+              (u !== "/" && mime.includes("text/html")) ||
+              (u.endsWith(".js") && !/javascript|ecmascript/.test(mime)) ||
+              (u.endsWith(".css") && !mime.includes("text/css")) ||
+              (u === "/" &&
+                (!mime.includes("text/html") ||
+                  !(await res.clone().text()).includes(
+                    'name="bytey-build" content="' + buildInfo.buildId + '"',
+                  )))
+            )
+              throw Error("Incomplete build: " + u);
+            await c.put(u, res);
+          }),
+        );
+        const failed = results.find((r) => r.status === "rejected");
+        if (failed) throw failed.reason;
+      } catch (error) {
+        // Do not delete or activate the previous working generation.
+        await caches.delete(nameKey);
+        throw error;
+      }
     })(),
   );
+});
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "GET_BUILD") event.ports[0]?.postMessage(buildInfo);
+  if (
+    event.data?.type === "ACTIVATE_UPDATE" &&
+    event.data.buildId === buildInfo.buildId
+  )
+    event.waitUntil(self.skipWaiting());
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(

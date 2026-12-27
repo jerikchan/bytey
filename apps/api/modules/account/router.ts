@@ -1,12 +1,20 @@
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { ORPCError } from "@orpc/server";
-import { auth, type App } from "../../../../packages/auth";
+import {
+  auth,
+  providerStatus,
+  type App,
+  type SocialProvider,
+} from "../../../../packages/auth";
 import type { Identity } from "../../../../packages/contracts/contracts";
 import { os, requireUser } from "../../context";
 import { claimOwner } from "./service";
 export const accountRouter = {
   session: os.account.session.handler(({ context }) => context.user),
+  providers: os.account.providers.handler(({ context }) =>
+    providerStatus(context.env),
+  ),
   claimOwner: os.account.claimOwner.handler(async ({ input, context }) => {
     const user = requireUser(context);
     if (!(await claimOwner(context.db, user, input.code)))
@@ -15,16 +23,54 @@ export const accountRouter = {
   }),
 };
 export const authHttp = new Hono<App>();
+async function allowedAttempt(c: import("hono").Context<App>) {
+  if (!c.env.AUTH_LIMIT) return true;
+  return (
+    await c.env.AUTH_LIMIT.limit({
+      key: c.req.header("cf-connecting-ip") || "local",
+    })
+  ).success;
+}
+authHttp.post("/sign-in/social", async (c) => {
+  const body = await c.req.json<{ provider?: unknown }>().catch(() => null);
+  const provider = body?.provider as SocialProvider;
+  if (provider !== "github" && provider !== "google")
+    return c.json({ error: "不支持此登录方式" }, 400);
+  if (!providerStatus(c.env)[provider])
+    return c.json({ error: "此登录方式暂不可用" }, 404);
+  if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
+  // Do not let a caller supply scopes, ID tokens, or arbitrary redirect targets.
+  const headers = new Headers(c.req.raw.headers);
+  headers.delete("content-length");
+  headers.set("content-type", "application/json");
+  return auth(c.env).handler(
+    new Request(c.req.url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        provider,
+        callbackURL: "/",
+        errorCallbackURL: "/?authError=1",
+        disableRedirect: true,
+      }),
+    }),
+  );
+});
+authHttp.get("/callback/:provider", async (c) => {
+  const provider = c.req.param("provider") as SocialProvider;
+  if (
+    (provider !== "github" && provider !== "google") ||
+    !providerStatus(c.env)[provider]
+  )
+    return c.json({ error: "此登录方式暂不可用" }, 404);
+  if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
+  return auth(c.env).handler(c.req.raw);
+});
 authHttp.on(
   "POST",
   ["/sign-up/email", "/sign-in/email", "/sign-out"],
   async (c) => {
-    const ip = c.req.header("cf-connecting-ip") || "local";
-    if (
-      c.env.AUTH_LIMIT &&
-      !(await c.env.AUTH_LIMIT.limit({ key: ip })).success
-    )
-      return c.json({ error: "请稍后重试" }, 429);
+    if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
     return auth(c.env).handler(c.req.raw);
   },
 );

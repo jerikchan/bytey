@@ -40,6 +40,7 @@ export const contract = {
     .output(z.array(changeSchema)),
   account: {
     session: oc.output(identitySchema.nullable()),
+    providers: oc.output(z.object({ github: z.boolean(), google: z.boolean() })),
     claimOwner: oc
       .input(z.object({ code: z.string().regex(/^[0-9a-f]{48}$/) }))
       .output(ok),

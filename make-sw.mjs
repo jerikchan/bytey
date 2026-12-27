@@ -18,11 +18,30 @@ for (const url of urls)
     .update(url)
     .update(fs.readFileSync("out" + (url === "/" ? "/index.html" : url)));
 const worker = fs.readFileSync("worker.js", "utf8");
-const key = "bytey-v-" + hash.update(worker).digest("hex").slice(0, 16);
+const version = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+const buildId = hash.update(worker).update(version).digest("hex").slice(0, 16);
+const buildInfo = { version, buildId };
+const html = fs.readFileSync("out/index.html", "utf8");
+if (!html.includes("</head>")) throw Error("Missing HTML head");
+fs.writeFileSync(
+  "out/index.html",
+  html.replace(
+    "</head>",
+    '<meta name="bytey-version" content="' +
+      version +
+      '">\n' +
+      '<meta name="bytey-build" content="' +
+      buildId +
+      '">\n</head>',
+  ),
+);
+fs.writeFileSync("out/version.json", JSON.stringify(buildInfo) + "\n");
 fs.writeFileSync(
   "out/sw.js",
-  "const nameKey=" +
-    JSON.stringify(key) +
+  "const buildInfo=" +
+    JSON.stringify(buildInfo) +
+    ",nameKey=" +
+    JSON.stringify("bytey-v-" + buildId) +
     ",urls=" +
     JSON.stringify(urls) +
     ",precache=" +

@@ -188,6 +188,13 @@ export function useStudy(manifest: StudyManifest | undefined, inQuiz: boolean) {
     warn,
     user,
     busy,
+    reloadBlocked: !ready || warn || busy || pending.current.length > 0,
+    canReload: () =>
+      ready &&
+      !warn &&
+      !currentGame.current &&
+      !lock.current &&
+      !pending.current.length,
     notice,
     ready,
     progressError,

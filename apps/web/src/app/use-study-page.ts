@@ -6,13 +6,13 @@ import { studyModel } from "../../../../packages/contracts/study-read";
 import type { Mode } from "../../../../packages/contracts/speaking";
 import { date, type Game } from "../lib/course";
 import { useStudy } from "../features/progress/use-study";
+import { initialSocialFailure } from "../../../../packages/query/auth";
 import { useInstall } from "./use-install";
 export function useStudyPage() {
-  const installState = useInstall();
   const [voiceMode, setVoiceMode] = useState<Mode>("interview");
   const { tab: page } = useSearch({ strict: false }) as { tab: number };
   const navigate = useNavigate();
-  const [modal, pop] = useState(""),
+  const [modal, pop] = useState(initialSocialFailure ? "学习设置" : ""),
     [game, setGame] = useState<Game | null>(null),
     [query, find] = useState(""),
     [filter, select] = useState("全部"),
@@ -26,6 +26,10 @@ export function useStudyPage() {
   const manifest = game?.manifest ?? model?.manifest;
   const cloud = useStudy(manifest, !!game);
   const { p, record, warn, ready } = cloud;
+  const installState = useInstall(
+    !game && !modal && !cloud.reloadBlocked,
+    cloud.canReload,
+  );
   function closeSettings() {
     cloud.dismiss();
     pop("");

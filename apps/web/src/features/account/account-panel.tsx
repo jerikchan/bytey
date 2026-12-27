@@ -1,11 +1,27 @@
 import { useState } from "react";
 import { Cloud, KeyRound, RefreshCw, ArrowRight } from "lucide-react";
-import { authRequest } from "../../../../../packages/query/client";
+import { useQuery } from "@tanstack/react-query";
+import {
+  api,
+  authRequest,
+  socialSignIn,
+  initialSocialFailure,
+} from "../../../../../packages/query/client";
 import type { Cloud as CloudModel } from "../progress/use-study";
 export function Account({ cloud: c }: { cloud: CloudModel }) {
   const [mode, view] = useState(""),
-    [msg, note] = useState(""),
+    [msg, note] = useState(
+      initialSocialFailure ? "第三方登录未完成，请重试或使用邮箱登录。" : "",
+    ),
     [busy, wait] = useState(false);
+  const providers = useQuery(
+    api.account.providers.queryOptions({
+      enabled: c.ready && !c.user,
+      staleTime: 15000,
+      retry: false,
+      refetchOnWindowFocus: false,
+    }),
+  );
   async function submit(fn: () => Promise<void>) {
     wait(true);
     note("");
@@ -109,6 +125,34 @@ export function Account({ cloud: c }: { cloud: CloudModel }) {
             邮箱注册
           </button>
           <button onClick={() => view("sign-in")}>邮箱登录</button>
+        </div>
+      )}
+      {!c.user && (
+        <div className="social-options">
+          {(["github", "google"] as const).map((provider) => {
+            const label = provider === "github" ? "GitHub" : "Google";
+            const available =
+              providers.data?.[provider] === true && !providers.isError;
+            return (
+              <button
+                key={provider}
+                type="button"
+                className="social-option"
+                disabled={busy || !available}
+                onClick={() => submit(() => socialSignIn(provider))}
+              >
+                <span>{label} 登录</span>
+                {!available && (
+                  <small>{providers.isPending ? "检查中" : "暂不可用"}</small>
+                )}
+              </button>
+            );
+          })}
+          {providers.isError && (
+            <button className="link" onClick={() => void providers.refetch()}>
+              重试登录方式检查
+            </button>
+          )}
         </div>
       )}
       {msg && <p role="alert">{msg}</p>}

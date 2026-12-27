@@ -2354,3 +2354,8 @@ body {
 .speaking-reference details ul{padding-left:20px;line-height:1.6;font-size:14px}
 
 .item button[title="口述练习"]{color:#008f64;padding:8px;flex:none}.speaking-item button:first-child{min-width:0}.speaking-goal span,.speaking-goal b{line-height:1.5}
+
+.social-options { display: grid; gap: 8px; margin-top: 12px; }
+.social-option { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 14px; border:1px solid #dce3e9; border-radius:12px; font-weight:800; background:#fff; color:#344054; }
+.social-option:disabled { background:#f2f5f8; color:#637487; cursor:not-allowed; }
+.social-option small { font-size:12px; font-weight:700; }
