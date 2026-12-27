@@ -1,12 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import {
-  manifestOptions,
-  questionOptions,
-  studyIndexOptions,
-  queryClient,
-} from "../../../../packages/query/client";
+import { snapshotOptions } from "../../../../packages/query/snapshot";
+import { studyModel } from "../../../../packages/contracts/study-read";
 import type { Mode } from "../../../../packages/contracts/speaking";
 import { date, type Game } from "../lib/course";
 import { useStudy } from "../features/progress/use-study";
@@ -22,7 +18,12 @@ export function useStudyPage() {
     [filter, select] = useState("全部"),
     [shift, rotate] = useState(0);
   const [today, day] = useState("");
-  const { data: manifest } = useQuery(manifestOptions);
+  const { data: snapshot } = useQuery(snapshotOptions);
+  const model = useMemo(
+    () => (snapshot ? studyModel(snapshot) : undefined),
+    [snapshot],
+  );
+  const manifest = game?.manifest ?? model?.manifest;
   const cloud = useStudy(manifest, !!game);
   const { p, record, warn, ready } = cloud;
   function closeSettings() {
@@ -52,12 +53,18 @@ export function useStudyPage() {
     pop("");
     window.scrollTo(0, 0);
   }
-  function launch(ids: string[], name: string, oral = false, loadIds = ids) {
-    if (!ready || !manifest) return;
-    if (!ids.length) return;
+  function launch(ids: string[], name: string, oral = false) {
+    if (!ready || !manifest || !model) return;
+    if (!ids.length || ids.some((id) => !model.entries[id])) return;
     window.speechSynthesis?.cancel();
-    void queryClient.prefetchQuery(questionOptions(manifest.revision, loadIds));
-    setGame({ ids, loadIds, revision: manifest.revision, name, oral });
+    setGame({
+      ids,
+      entries: model.entries,
+      manifest,
+      revision: manifest.revision,
+      name,
+      oral,
+    });
     pop("");
     window.scrollTo(0, 0);
   }
@@ -65,7 +72,7 @@ export function useStudyPage() {
     const l = unit?.lessons[n];
     if (!l) return;
     const left = l.ids.filter((i) => !p.done.includes(i));
-    launch(left.length ? left : l.ids, l.title, false, l.ids);
+    launch(left.length ? left : l.ids, l.title);
   }
   function mark(
     id: string,
@@ -98,43 +105,6 @@ export function useStudyPage() {
     record({ kind: "unit", value: i });
     goto(0);
   }
-  // Prefetch only a single lesson, after the initial page is usable. On launch
-  // the detail request and lazy quiz bundle start in parallel. Slow/data-saver
-  // connections skip speculative downloads.
-  const activeLesson =
-    game && unit
-      ? unit.lessons.findIndex((l) => l.ids.some((id) => game.ids.includes(id)))
-      : -1;
-  const nextLesson = game
-    ? activeLesson >= 0
-      ? unit?.lessons[activeLesson + 1]
-      : undefined
-    : unit?.lessons[Math.max(0, first)];
-  const prefetchIds = nextLesson?.ids.join(",") ?? "";
-  useEffect(() => {
-    if (!manifest) return;
-    if (page !== 0 && page !== 4)
-      void queryClient.prefetchQuery(studyIndexOptions(manifest.revision));
-    const conn = (
-      navigator as Navigator & {
-        connection?: { saveData?: boolean; effectiveType?: string };
-      }
-    ).connection;
-    if (
-      !ready ||
-      !prefetchIds ||
-      (page !== 0 && !game) ||
-      conn?.saveData ||
-      /2g/.test(conn?.effectiveType ?? "")
-    )
-      return;
-    const timer = setTimeout(() => {
-      void queryClient.prefetchQuery(
-        questionOptions(manifest.revision, prefetchIds.split(",")),
-      );
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [manifest, ready, page, prefetchIds, game]);
   const exit = () => {
     setGame(null);
     window.scrollTo(0, 0);
@@ -154,6 +124,7 @@ export function useStudyPage() {
     shift,
     rotate,
     manifest,
+    model,
     cloud,
     p,
     record,

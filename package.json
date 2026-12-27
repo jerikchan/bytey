@@ -1,6 +1,6 @@
 {
   "name": "bytey",
-  "version": "3.3.1",
+  "version": "3.4.0",
   "description": "Bytey 小字节 — A little smarter, byte by byte.",
   "scripts": {
     "dev": "node --import tsx scripts/dev.mjs",
@@ -11,7 +11,8 @@
     "test:ui": "node --import tsx tests/browser.mjs",
     "test:ux": "node --import tsx tests/ux.mjs",
     "test:editorial": "node --import tsx tests/editorial.mjs",
-    "test:speaking-bank": "node --import tsx tests/speaking-bank.mjs"
+    "test:speaking-bank": "node --import tsx tests/speaking-bank.mjs",
+    "test:snapshot": "node --import tsx tests/snapshot.mjs"
   },
   "keywords": [],
   "author": "",

@@ -16,11 +16,15 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
+      const previous = keys
+        .filter((k) => k !== nameKey && k.startsWith("bytey-v-"))
+        .at(-1);
       await Promise.all(
         keys
           .filter(
             (k) =>
               k !== nameKey &&
+              k !== previous &&
               (k.startsWith("bytey-v-") || k.startsWith("bytetrail-v-")),
           )
           .map((k) => caches.delete(k)),
@@ -35,20 +39,59 @@ self.addEventListener("fetch", (event) => {
   if (
     r.method !== "GET" ||
     u.origin !== location.origin ||
-    r.headers.has("RSC")
+    r.headers.has("RSC") ||
+    /^\/(api|admin)(\/|$)/.test(u.pathname)
   )
     return;
-  if (/^\/(api|admin)(\/|$)/.test(u.pathname)) return;
-  const target = r.mode === "navigate" ? "/" : u.pathname;
-  if (!urls.includes(target)) return;
+  if (r.mode === "navigate") {
+    // Online reload must see the current shell, not an indefinitely cached old build.
+    // Keep the installed shell as a bounded offline fallback; never store a new
+    // shell in an older generation's cache.
+    event.respondWith(
+      (async () => {
+        const cached = await (await caches.open(nameKey)).match("/");
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 1800);
+        try {
+          const res = await fetch(r, {
+            cache: "no-cache",
+            signal: controller.signal,
+          });
+          return res.ok || !cached ? res : cached;
+        } catch {
+          return cached ?? Response.error();
+        } finally {
+          clearTimeout(timeout);
+        }
+      })(),
+    );
+    return;
+  }
+  const target = u.pathname;
+  if (!urls.includes(target) && !target.startsWith("/assets/")) return;
   event.respondWith(
     (async () => {
       const c = await caches.open(nameKey);
       const cached = await c.match(target);
       if (cached) return cached;
-      const response = await fetch(r);
-      if (response.ok) await c.put(target, response.clone()).catch(() => {});
-      return response;
+      // Content-hashed assets are safe across static generations.
+      if (target.startsWith("/assets/")) {
+        for (const k of (await caches.keys())
+          .filter((k) => k !== nameKey && k.startsWith("bytey-v-"))
+          .reverse()) {
+          const old = await (await caches.open(k)).match(target);
+          if (old) return old;
+        }
+      }
+      const res = await fetch(r);
+      const mime = res.headers.get("content-type") || "";
+      const valid =
+        (!target.endsWith(".js") || /javascript|ecmascript/.test(mime)) &&
+        (!target.endsWith(".css") || mime.includes("text/css"));
+      if (!valid) return new Response("Asset unavailable", { status: 404 });
+      if (res.ok && urls.includes(target))
+        await c.put(target, res.clone()).catch(() => {});
+      return res;
     })(),
   );
 });

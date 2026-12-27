@@ -3,7 +3,7 @@ import {
   QueryErrorResetBoundary,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { manifestOptions } from "../../../../packages/query/client";
+import { snapshotOptions } from "../../../../packages/query/snapshot";
 
 // Each region gets its own query error reset boundary, so one failed request
 // never hides the navigation or another already available region.
@@ -60,7 +60,7 @@ export function Region({
     </QueryErrorResetBoundary>
   );
 }
-export function ManifestGate({ children }: { children: ReactNode }) {
-  useSuspenseQuery(manifestOptions);
+export function SnapshotGate({ children }: { children: ReactNode }) {
+  useSuspenseQuery(snapshotOptions);
   return children;
 }

@@ -7,10 +7,6 @@ import {
   Sparkles,
   Check,
 } from "lucide-react";
-import {
-  queryClient,
-  questionOptions,
-} from "../../../../../packages/query/client";
 import type { StudyView } from "../../app/use-study-page";
 const nodeIcons = [Star, BookOpen, CodeXml, Dumbbell, Trophy];
 const panda = "/panda.webp";
@@ -89,18 +85,6 @@ export function LessonMap({
               key={i}
               disabled={!ready}
               aria-label={unit.lessons[n].title}
-              onPointerEnter={() => {
-                if (current || done)
-                  void queryClient.prefetchQuery(
-                    questionOptions(manifest.revision, unit.lessons[n].ids),
-                  );
-              }}
-              onFocus={() => {
-                if (current || done)
-                  void queryClient.prefetchQuery(
-                    questionOptions(manifest.revision, unit.lessons[n].ids),
-                  );
-              }}
               style={xy}
               className={"node " + (current ? "current" : done ? "done" : "")}
               onClick={() =>

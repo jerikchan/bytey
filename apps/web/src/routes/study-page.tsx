@@ -1,7 +1,6 @@
-import { lazy } from "react";
 import { useStudyPage } from "../app/use-study-page";
 import { AppShell } from "../layouts/app-shell";
-import { Region, ManifestGate } from "../components/region";
+import { Region, SnapshotGate } from "../components/region";
 import {
   PathSkeleton,
   ListSkeleton,
@@ -15,18 +14,15 @@ import { ProgressWidgets } from "../features/progress/progress-widgets";
 import { UnitProgress } from "../features/progress/unit-progress";
 import { PhraseWidget } from "../features/speaking/phrase-widget";
 import { SettingsPanel } from "../features/account/settings-panel";
-const Quiz = lazy(() => import("../features/quiz/quiz"));
-const QuestionList = lazy(
-  () => import("../features/question-bank/question-list"),
-);
-const Achievements = lazy(
-  () => import("../features/achievements/achievements"),
-);
+import Quiz from "../features/quiz/quiz";
+import QuestionList from "../features/question-bank/question-list";
+import Achievements from "../features/achievements/achievements";
 export default function StudyPage() {
   const vm = useStudyPage();
   const {
     page,
     manifest,
+    model,
     cloud,
     p,
     ready,
@@ -87,7 +83,7 @@ export default function StudyPage() {
         key={"center-" + page + ":" + (manifest?.revision ?? "pending")}
         fallback={page === 0 ? <PathSkeleton /> : <ListSkeleton />}
       >
-        <ManifestGate>
+        <SnapshotGate>
           {warn && <p>本次进度仅在当前页面有效，请允许本地存储。</p>}
           {page !== 0 && cloud.progressError && (
             <section className="region-error">
@@ -98,6 +94,7 @@ export default function StudyPage() {
             </section>
           )}
           {manifest &&
+            model &&
             (page === 0 ? (
               <LearningPath {...vm} />
             ) : page === 4 ? (
@@ -107,13 +104,14 @@ export default function StudyPage() {
                 <QuestionList
                   {...vm}
                   manifest={manifest}
+                  index={model.index}
                   ready={ready}
                   progressError={cloud.progressError}
                   retryProgress={cloud.retryProgress}
                 />
               </Region>
             ))}
-        </ManifestGate>
+        </SnapshotGate>
       </Region>
     </AppShell>
   );

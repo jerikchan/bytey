@@ -85,6 +85,28 @@ export async function studyIndex(db: D1Database, revision: number) {
     ),
   };
 }
+type DetailRow = {
+  slot: number;
+  version: number;
+  epoch: number;
+  payload: string;
+  voiceVersions: string;
+};
+const detailSelect = `SELECT i.slot,i.version,current.epoch,current.payload,
+  CASE WHEN json_type(current.payload,'$.speaking.vocabularyDetails')='array'
+  THEN (SELECT json_group_array(prior.version) FROM questions prior WHERE ${compatibleVoiceVersion})
+  ELSE '[]' END AS voiceVersions
+  FROM release_items i JOIN questions current ON current.id=i.qid AND current.version=i.version
+  WHERE i.release=?`;
+const detailEntry = (r: DetailRow) => ({
+  slot: r.slot,
+  version: r.version,
+  epoch: r.epoch,
+  q: JSON.parse(r.payload),
+  ...(r.voiceVersions !== "[]"
+    ? { voiceVersions: JSON.parse(r.voiceVersions) }
+    : {}),
+});
 export async function studyQuestions(
   db: D1Database,
   revision: number,
@@ -92,31 +114,25 @@ export async function studyQuestions(
 ) {
   const rows = await db
     .prepare(
-      `SELECT i.slot,i.version,current.epoch,current.payload,
-        CASE WHEN json_type(current.payload,'$.speaking.vocabularyDetails')='array'
-        THEN (SELECT json_group_array(prior.version) FROM questions prior WHERE ${compatibleVoiceVersion})
-        ELSE '[]' END AS voiceVersions
-        FROM release_items i JOIN questions current ON current.id=i.qid AND current.version=i.version
-        WHERE i.release=? AND i.qid IN (SELECT value FROM json_each(?)) ORDER BY i.qid`,
+      detailSelect +
+        " AND i.qid IN (SELECT value FROM json_each(?)) ORDER BY i.qid",
     )
     .bind(revision, JSON.stringify(ids))
-    .all<{
-      slot: number;
-      version: number;
-      epoch: number;
-      payload: string;
-      voiceVersions: string;
-    }>();
-  return {
-    revision,
-    items: rows.results.map((r) => ({
-      slot: r.slot,
-      version: r.version,
-      epoch: r.epoch,
-      q: JSON.parse(r.payload),
-      ...(r.voiceVersions !== "[]"
-        ? { voiceVersions: JSON.parse(r.voiceVersions) }
-        : {}),
-    })) as import("../../../../packages/contracts/contracts").Entry[],
+    .all<DetailRow>();
+  return { revision, items: rows.results.map(detailEntry) } as {
+    revision: number;
+    items: import("../../../../packages/contracts/contracts").Entry[];
   };
+}
+export async function studySnapshot(db: D1Database, revision: number) {
+  const [release, rows] = await db.batch<Record<string, unknown>>([
+    db.prepare("SELECT course FROM releases WHERE id=?").bind(revision),
+    db.prepare(detailSelect + " ORDER BY i.slot,i.qid").bind(revision),
+  ]);
+  if (!release.results.length) return null;
+  return {
+    ...JSON.parse(String(release.results[0].course)),
+    revision,
+    items: (rows.results as DetailRow[]).map(detailEntry),
+  } as import("../../../../packages/contracts/study-read").StudySnapshot;
 }

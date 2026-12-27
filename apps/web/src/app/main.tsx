@@ -6,11 +6,8 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import {
-  queryClient,
-  manifestOptions,
-  sessionOptions,
-} from "../../../../packages/query/client";
+import { queryClient, sessionOptions } from "../../../../packages/query/client";
+import { snapshotOptions } from "../../../../packages/query/snapshot";
 import Home from "../routes/study-page";
 import "@fontsource/nunito/latin-800.css";
 import "@fontsource/nunito/latin-900.css";
@@ -30,7 +27,7 @@ const route = createRoute({
 });
 const router = createRouter({ routeTree: root.addChildren([route]) });
 // Start independent requests in parallel, never await either before mounting.
-void queryClient.prefetchQuery(manifestOptions);
+void queryClient.prefetchQuery(snapshotOptions);
 void queryClient.prefetchQuery(sessionOptions);
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { speakingCategorySchema } from "./speaking-question";
 import { courseSchema } from "./bank";
 import { entrySchema, idSchema, cardSchema } from "./schemas";
-import { studyQuestionBatchSize } from "./study-read";
+import { studyQuestionBatchSize, studySnapshotSchema } from "./study-read";
 const revision = z.int().positive();
 const release = z.object({ release: revision });
 const ids = z
@@ -14,6 +14,11 @@ const ids = z
 export const publicContract = {
   study: {
     catalog: oc.route({ method: "GET" }).output(z.object({ revision })),
+    // Without a release, return the current immutable snapshot in one cold-start request.
+    snapshot: oc
+      .route({ method: "GET" })
+      .input(z.object({ release: revision.optional() }))
+      .output(studySnapshotSchema),
     manifest: oc
       .route({ method: "GET" })
       .output(

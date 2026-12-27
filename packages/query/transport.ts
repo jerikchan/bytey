@@ -4,6 +4,7 @@ import type { ContractRouterClient } from "@orpc/contract";
 import type { contract } from "../contracts/contracts";
 import type { publicContract } from "../contracts/public-contract";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import { StudyReadUnavailable, isTemporaryStudyStatus } from "./study-retry";
 import { QueryClient } from "@tanstack/react-query";
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 15000 } },
@@ -36,15 +37,29 @@ export const publicRpc: ContractRouterClient<typeof publicContract> =
       url: () => location.origin + "/api/public-rpc",
       method: "GET",
       maxUrlLength: 4096,
-      fetch: (r, i) =>
-        fetch(r, {
-          ...i,
-          credentials: "omit",
-          cache: /\/(catalog|manifest)$/.test(new URL(r.url).pathname)
-            ? "no-cache"
-            : "default",
-          signal: signal(r, 18000),
-        }),
+      fetch: async (r, i) => {
+        const url = new URL(r.url);
+        const checkHead = /\/(catalog|manifest)$/.test(url.pathname);
+        // Latest snapshot responds no-cache; explicit releases are immutable.
+        const deadline = AbortSignal.timeout(10000);
+        let res: Response;
+        try {
+          res = await fetch(r, {
+            ...i,
+            credentials: "omit",
+            cache: checkHead ? "no-cache" : "default",
+            signal: AbortSignal.any([r.signal, deadline]),
+          });
+        } catch (e) {
+          if (r.signal.aborted) throw e;
+          throw new StudyReadUnavailable(undefined, e);
+        }
+        if (isTemporaryStudyStatus(res.status)) {
+          void res.body?.cancel().catch(() => {});
+          throw new StudyReadUnavailable(res.status);
+        }
+        return res;
+      },
     }),
   );
 export const publicApi = createTanstackQueryUtils(publicRpc);

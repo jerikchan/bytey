@@ -1,5 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  activateSnapshot,
+  nextSnapshot,
+  recentlyVerifiedSnapshot,
+  snapshotOptions,
+} from "../../../../../packages/query/snapshot";
+import { eraseUserClips } from "../speaking/recorder";
 import { init, date } from "../../lib/course";
 import type { StudyManifest } from "../../../../../packages/contracts/study-read";
 import {
@@ -45,11 +52,13 @@ export function useStudy(manifest: StudyManifest | undefined, inQuiz: boolean) {
     refetchOnWindowFocus: false,
   });
   const ready = session.isSuccess && study.isSuccess;
-  const [local, set] = useState<Study>(),
+  const scope = (user?.id ?? "guest") + ":" + (revision ?? "pending");
+  const [local, set] = useState<{ scope: string; value: Study }>(),
     [warn, warning] = useState(false),
     [notice, inform] = useState(""),
     [busy, working] = useState(false);
-  const p: Study = local ?? study.data ?? init;
+  const p: Study =
+    (local?.scope === scope ? local.value : undefined) ?? study.data ?? init;
   const progressError = session.isError || study.isError;
   const retryProgress = () =>
     session.isError ? session.refetch() : study.refetch();
@@ -65,7 +74,7 @@ export function useStudy(manifest: StudyManifest | undefined, inQuiz: boolean) {
         const events = pending.current.slice(0, 40);
         const res = await mutateAsync({ member: user.id, events });
         pending.current.splice(0, events.length);
-        if (!pending.current.length) set(res.p);
+        if (!pending.current.length) set({ scope, value: res.p });
       } while (pending.current.length);
       inform("");
     } catch {
@@ -79,41 +88,65 @@ export function useStudy(manifest: StudyManifest | undefined, inQuiz: boolean) {
   const currentGame = useRef(inQuiz);
   currentGame.current = inQuiz;
   useEffect(() => {
-    let cancelled = false;
-    const refresh = async () => {
-      if (!revision || document.hidden || inQuiz || pending.current.length)
+    let cancelled = false,
+      checking = false;
+    async function refresh() {
+      if (
+        !revision ||
+        checking ||
+        document.hidden ||
+        currentGame.current ||
+        pending.current.length ||
+        lock.current
+      )
         return;
+      checking = true;
       try {
         const { revision: rev } = await queryClient.fetchQuery(catalogOptions);
-        if (rev !== revision) {
-          if (
-            !cancelled &&
-            !pending.current.length &&
-            document.visibilityState === "visible" &&
-            !currentGame.current
-          )
-            location.reload();
-        }
+        if (rev <= revision || cancelled) return;
+        const next = await nextSnapshot(rev);
+        // The active query and every region change together. An individual
+        // practice also holds its original manifest and entries as a safeguard.
+        const active = queryClient.getQueryData(snapshotOptions.queryKey);
+        if (
+          !cancelled &&
+          !currentGame.current &&
+          !pending.current.length &&
+          !lock.current &&
+          !document.hidden &&
+          active?.revision === revision &&
+          next.revision > revision
+        )
+          activateSnapshot(next);
       } catch {
-        /* Keep the currently displayed release. */
+        /* A failed refresh must never blank a working local snapshot. */
+      } finally {
+        checking = false;
       }
-    };
+    }
     const leave = (e: BeforeUnloadEvent) => {
       if (pending.current.length) {
         e.preventDefault();
         e.returnValue = true;
       }
     };
-    const timer = setInterval(refresh, 60000);
-    // No duplicate catalog request on initial mount. Poll/visibility/quiz exit.
-    if (wasInQuiz.current && !inQuiz) void refresh();
+    // Warm boots verify the head in the background; cold downloads skip a
+    // redundant catalog request. Also check when the user returns/exits a quiz.
+    if (
+      !inQuiz &&
+      (wasInQuiz.current || (revision && !recentlyVerifiedSnapshot(revision)))
+    )
+      void refresh();
     wasInQuiz.current = inQuiz;
+    const timer = setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
     window.addEventListener("beforeunload", leave);
     return () => {
       cancelled = true;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
       window.removeEventListener("beforeunload", leave);
     };
   }, [inQuiz, revision]);
@@ -130,7 +163,7 @@ export function useStudy(manifest: StudyManifest | undefined, inQuiz: boolean) {
       event,
       action.kind === "answer" ? manifest.epochs[action.id] : 1,
     );
-    set(local);
+    set({ scope, value: local });
     if (!user) {
       try {
         localStorage.setItem(guestKey, JSON.stringify(local));
@@ -145,10 +178,7 @@ export function useStudy(manifest: StudyManifest | undefined, inQuiz: boolean) {
   async function logout() {
     if (pending.current.length) throw Error("请先同步未保存的作答");
     await authRequest("sign-out");
-    if (user)
-      await import("../speaking/recorder")
-        .then((m) => m.eraseUserClips(user.id))
-        .catch(() => {});
+    if (user) await eraseUserClips(user.id).catch(() => {});
     queryClient.clear();
     location.replace("/");
   }

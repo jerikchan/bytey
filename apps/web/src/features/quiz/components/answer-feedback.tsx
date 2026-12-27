@@ -1,4 +1,3 @@
-import { lazy } from "react";
 import { BookOpen, CheckCircle2, CircleX, Volume2 } from "lucide-react";
 import type { Entry } from "../../../../../../packages/contracts/contracts";
 import { language } from "../../../../../../packages/contracts/question";
@@ -6,7 +5,7 @@ import { play } from "../../../lib/course";
 import { Region } from "../../../components/region";
 import { VocabularyList } from "./vocabulary-list";
 import { CodeBlock } from "./code-block";
-const Verification = lazy(() => import("./verification"));
+import Verification from "./verification";
 export function AnswerFeedback({
   q,
   oral,

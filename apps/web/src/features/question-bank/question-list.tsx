@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Search, Shuffle, ArrowRight, Bookmark, Mic } from "lucide-react";
-import { studyIndexOptions } from "../../../../../packages/query/client";
-import type { StudyManifest } from "../../../../../packages/contracts/study-read";
+import type {
+  StudyManifest,
+  StudyIndex,
+} from "../../../../../packages/contracts/study-read";
 import type { Mode } from "../../../../../packages/contracts/speaking";
 import type { Study } from "../../../../../packages/contracts/study";
 import { shuffled } from "../../lib/course";
@@ -22,6 +23,7 @@ const nav = ["学习路径", "全部题库", "错题复习", "英语口语", "�
 const panda = "/panda.webp";
 type Props = {
   manifest: StudyManifest;
+  index: StudyIndex;
   page: number;
   p: Study;
   ready: boolean;
@@ -39,6 +41,7 @@ type Props = {
 };
 export default function QuestionList({
   manifest,
+  index: data,
   page,
   p,
   ready,
@@ -54,7 +57,6 @@ export default function QuestionList({
   launch,
   save,
 }: Props) {
-  const { data } = useSuspenseQuery(studyIndexOptions(manifest.revision));
   const cards = Object.fromEntries(data.items.map((q) => [q.id, q]));
   const { units, priority, phrases } = manifest;
   const all = units.flatMap((u) => u.lessons.flatMap((l) => l.ids));
