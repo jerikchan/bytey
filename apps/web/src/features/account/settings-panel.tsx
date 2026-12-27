@@ -19,7 +19,7 @@ export function SettingsPanel({
       <div className="aboutBytey">
         <img src={panda} alt="Bytey，一只喜欢编程的小熊猫" />
         <div>
-          <h2>Bytey 小字节 · 3.0</h2>
+          <h2>Bytey 小字节 · 3.4</h2>
           <div lang="en">A little smarter, byte by byte.</div>
         </div>
       </div>

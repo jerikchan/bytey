@@ -282,10 +282,11 @@ try {
       await page.locator(".quiz h1").textContent(),
       "New revision question: explain how you verify the layout.",
     );
+    const candidateResponse = page.waitForResponse(
+      (r) => r.url().includes("/study/snapshot") && r.ok(),
+    );
     releaseCandidate();
-    await page
-      .waitForResponse((r) => r.url().includes("/study/snapshot") && r.ok())
-      .catch(() => {});
+    await candidateResponse;
     assert.equal(
       await page.locator(".quiz h1").textContent(),
       "New revision question: explain how you verify the layout.",
@@ -299,7 +300,7 @@ try {
   await waitCached(page, 7);
   await page.unroute(routeSnapshot, candidate);
 
-  // Invalid cache and no IndexedDB: both fall back to one network snapshot.
+  // Storage unavailable: fall back to one network snapshot.
   const deny = await browser.newPage({ serviceWorkers: "block" });
   await deny.addInitScript(() => {
     IDBFactory.prototype.open = function () {
@@ -314,6 +315,19 @@ try {
   await deny.getByRole("button", { name: "层叠与继承" }).waitFor();
   assert.equal(network, 1);
   await deny.close();
+
+  // Failed initial module request should show a recoverable screen, not white.
+  const startup = await browser.newPage({ serviceWorkers: "block" });
+  const script = /\/assets\/index-[^/]+\.js$/;
+  await startup.route(script, (r) => r.abort("failed"));
+  await startup.goto(base);
+  await startup.getByRole("heading", { name: "应用暂时无法启动" }).waitFor();
+  await startup.unroute(script);
+  await startup.getByRole("button", { name: "重新加载" }).click();
+  await startup.getByRole("button", { name: "层叠与继承" }).waitFor();
+  await startup.close();
+  console.log("failed initial module fetch shows recovery screen; reload restores study");
+
   assert.deepEqual(errors, []);
   console.log(
     "in-flight candidate cannot replace active quiz; storage unavailable degrades to network",
