@@ -4,6 +4,7 @@ import { contract } from "../../packages/contracts/contracts";
 import type { Env } from "../../packages/auth";
 export type RpcContext = {
   env: Env;
+  origin: string;
   db: Env["DB"];
   user: Identity | null;
   hasBearer: boolean;

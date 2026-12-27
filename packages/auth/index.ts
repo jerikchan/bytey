@@ -9,6 +9,7 @@ export type Env = {
   AI?: Ai;
   AUTH_LIMIT: RateLimit;
   BETTER_AUTH_URL: string;
+  AUTH_ALLOWED_ORIGINS?: string;
   BETTER_AUTH_SECRET: string;
   SOCIAL_AUTH_ENABLED?: string;
   GITHUB_CLIENT_ID?: string;
@@ -19,24 +20,36 @@ export type Env = {
 export type App = { Bindings: Env; Variables: { user: Identity | null } };
 // The staging runtime has no enable flag; credentials alone never enable OAuth.
 export type SocialProvider = "github" | "google";
-export function providerStatus(env: Env) {
+export function trustedOrigins(env: Env) {
+  return [...new Set([env.BETTER_AUTH_URL, ...(env.AUTH_ALLOWED_ORIGINS ?? "").split(",").map(v => v.trim()).filter(Boolean)].map(v => new URL(v).origin))];
+}
+export function providerStatus(env: Env, origin = env.BETTER_AUTH_URL) {
   const enabled = env.SOCIAL_AUTH_ENABLED === "true";
   return {
     github:
       enabled &&
+      origin === new URL(env.BETTER_AUTH_URL).origin &&
       !!env.GITHUB_CLIENT_ID?.trim() &&
       !!env.GITHUB_CLIENT_SECRET?.trim(),
     google:
       enabled &&
+      origin === new URL(env.BETTER_AUTH_URL).origin &&
       !!env.GOOGLE_CLIENT_ID?.trim() &&
       !!env.GOOGLE_CLIENT_SECRET?.trim(),
   };
 }
-export function auth(env: Env) {
-  const status = providerStatus(env);
+export function auth(env: Env, request: Request) {
+  const origin = new URL(request.url).origin;
+  const origins = trustedOrigins(env);
+  if (!origins.includes(origin)) throw new Error("Untrusted auth host");
+  const status = providerStatus(env, origin);
   return betterAuth({
     appName: "Bytey",
-    baseURL: env.BETTER_AUTH_URL,
+    baseURL: {
+      allowedHosts: [new URL(origin).host],
+      protocol: new URL(origin).protocol === "https:" ? "https" : "http",
+    },
+    trustedOrigins: [origin],
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(drizzle(env.DB, { schema }), {
       provider: "sqlite",

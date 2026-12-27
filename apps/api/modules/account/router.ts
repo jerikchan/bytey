@@ -13,7 +13,7 @@ import { claimOwner } from "./service";
 export const accountRouter = {
   session: os.account.session.handler(({ context }) => context.user),
   providers: os.account.providers.handler(({ context }) =>
-    providerStatus(context.env),
+    providerStatus(context.env, context.origin),
   ),
   claimOwner: os.account.claimOwner.handler(async ({ input, context }) => {
     const user = requireUser(context);
@@ -36,14 +36,14 @@ authHttp.post("/sign-in/social", async (c) => {
   const provider = body?.provider as SocialProvider;
   if (provider !== "github" && provider !== "google")
     return c.json({ error: "不支持此登录方式" }, 400);
-  if (!providerStatus(c.env)[provider])
+  if (!providerStatus(c.env, new URL(c.req.url).origin)[provider])
     return c.json({ error: "此登录方式暂不可用" }, 404);
   if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
   // Do not let a caller supply scopes, ID tokens, or arbitrary redirect targets.
   const headers = new Headers(c.req.raw.headers);
   headers.delete("content-length");
   headers.set("content-type", "application/json");
-  return auth(c.env).handler(
+  return auth(c.env, c.req.raw).handler(
     new Request(c.req.url, {
       method: "POST",
       headers,
@@ -60,26 +60,28 @@ authHttp.get("/callback/:provider", async (c) => {
   const provider = c.req.param("provider") as SocialProvider;
   if (
     (provider !== "github" && provider !== "google") ||
-    !providerStatus(c.env)[provider]
+    !providerStatus(c.env, new URL(c.req.url).origin)[provider]
   )
     return c.json({ error: "此登录方式暂不可用" }, 404);
   if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
-  return auth(c.env).handler(c.req.raw);
+  return auth(c.env, c.req.raw).handler(c.req.raw);
 });
 authHttp.on(
   "POST",
   ["/sign-up/email", "/sign-in/email", "/sign-out"],
   async (c) => {
     if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
-    return auth(c.env).handler(c.req.raw);
+    return auth(c.env, c.req.raw).handler(c.req.raw);
   },
 );
 export const resolveSession = createMiddleware<App>(async (c, next) => {
   c.set("user", null);
   if (c.req.header("cookie")) {
-    const session = await auth(c.env).api.getSession({
-      headers: c.req.raw.headers,
-    });
+    const headers = new Headers(c.req.raw.headers);
+    headers.set("host", new URL(c.req.url).host);
+    headers.delete("x-forwarded-host");
+    headers.delete("x-forwarded-proto");
+    const session = await auth(c.env, c.req.raw).api.getSession({ headers });
     if (session) {
       const role = await c.env.DB.prepare("SELECT role FROM members WHERE id=?")
         .bind(session.user.id)
