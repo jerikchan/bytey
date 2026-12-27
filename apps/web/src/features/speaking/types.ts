@@ -5,6 +5,7 @@ export type Props = {
   qid: string;
   q: Card;
   version: number;
+  voiceVersions?: number[];
   member?: string;
   listen: Listen;
   initial: Mode;

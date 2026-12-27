@@ -9,17 +9,9 @@ const urls = [
     .filter((f) => /\.(js|css|woff2?|png|webp|webmanifest)$/.test(f))
     .map((f) => "/" + f),
 ];
-const html = fs.readFileSync("out/index.html", "utf8");
-const entryAssets = new Set(
-  [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]),
-);
-const precache = urls.filter(
-  (u) =>
-    u === "/" ||
-    !u.startsWith("/assets/") ||
-    entryAssets.has(u) ||
-    u.endsWith(".woff2"),
-);
+// Pre-cache the small complete static asset graph in the background. Render
+// startup does not await install, and API responses remain outside this cache.
+const precache = urls;
 const hash = createHash("sha256");
 for (const url of urls)
   hash

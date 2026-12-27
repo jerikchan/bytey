@@ -1,46 +1,40 @@
 import { Headphones, RefreshCw, Volume2 } from "lucide-react";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-  queryClient,
-  questionOptions,
-} from "../../../../../packages/query/client";
+import { repeatReference } from "../../../../../packages/contracts/speaking-question";
 import { play } from "../../lib/course";
-import { Region, ManifestGate } from "../../components/region";
+import { Region, SnapshotGate } from "../../components/region";
 import { PhraseSkeleton } from "../../components/home-skeleton";
 import type { StudyView } from "../../app/use-study-page";
 export function PhraseWidget({
   manifest,
+  model,
   shift,
   rotate,
-}: Pick<StudyView, "manifest" | "shift" | "rotate">) {
+}: Pick<StudyView, "manifest" | "model" | "shift" | "rotate">) {
   return (
     <Region
       key={String(manifest?.revision) + ":" + shift}
       fallback={<PhraseSkeleton />}
     >
-      <ManifestGate>
-        {manifest && (
+      <SnapshotGate>
+        {manifest && model && (
           <Phrase
-            revision={manifest.revision}
-            id={manifest.phrases[shift % manifest.phrases.length]}
+            phrase={
+              model.entries[manifest.phrases[shift % manifest.phrases.length]].q
+            }
             rotate={() => rotate(shift + 1)}
           />
         )}
-      </ManifestGate>
+      </SnapshotGate>
     </Region>
   );
 }
 function Phrase({
-  revision,
-  id,
+  phrase,
   rotate,
 }: {
-  revision: number;
-  id: string;
+  phrase: import("../../lib/course").Card;
   rotate: () => void;
 }) {
-  const { data } = useSuspenseQuery(questionOptions(revision, [id]));
-  const phrase = data[id].q;
   return (
     <section className="panel phrase">
       <div className="row">
@@ -57,10 +51,13 @@ function Phrase({
           <RefreshCw size={18} />
         </button>
       </div>
-      <p>{phrase.say}</p>
+      <p>{repeatReference(phrase)}</p>
       <div className="row">
         <span>{phrase.title}</span>
-        <button aria-label="朗读例句" onClick={() => play(phrase.say)}>
+        <button
+          aria-label="朗读例句"
+          onClick={() => play(repeatReference(phrase))}
+        >
           <Volume2 size={22} />
         </button>
       </div>

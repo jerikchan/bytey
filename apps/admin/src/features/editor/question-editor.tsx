@@ -1,3 +1,4 @@
+import { SpeakingFields } from "./speaking-fields";
 import { Upload, Save } from "lucide-react";
 import type { WorkspaceModel } from "./use-workspace";
 import {
@@ -150,6 +151,7 @@ export function QuestionEditor({
               change({
                 taskType: taskType(q),
                 answerMode: mode,
+                ...(mode !== "voice" ? { speaking: undefined } : {}),
                 correctIndices:
                   mode === "multiple" ? q.correctIndices : undefined,
                 ...(!["single", "multiple"].includes(mode)
@@ -229,6 +231,14 @@ export function QuestionEditor({
           }
         />
       </label>
+      {answerMode(q) === "voice" && (
+        <SpeakingFields
+          value={q.speaking}
+          onChange={(speaking) =>
+            change({ speaking, taskType: taskType(q), answerMode: "voice" })
+          }
+        />
+      )}
       {Object.entries(fields).map(([k, label]) => (
         <label key={k}>
           {label}

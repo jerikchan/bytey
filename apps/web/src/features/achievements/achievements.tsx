@@ -10,6 +10,7 @@ import { Insights } from "./insights";
 import type { StudyView } from "../../app/use-study-page";
 export default function Achievements({
   manifest,
+  model,
   ready,
   p,
   all,
@@ -19,9 +20,9 @@ export default function Achievements({
   children,
 }: Pick<
   StudyView,
-  "manifest" | "ready" | "p" | "all" | "xp" | "cloud" | "launch"
+  "manifest" | "model" | "ready" | "p" | "all" | "xp" | "cloud" | "launch"
 > & { children: ReactNode }) {
-  if (!manifest) return null;
+  if (!manifest || !model) return null;
   const completed = all.filter((id) => p.done.includes(id)).length;
   return (
     <>
@@ -44,7 +45,7 @@ export default function Achievements({
       {ready ? (
         <Region fallback={<PhraseSkeleton />}>
           <Insights
-            revision={manifest.revision}
+            index={model.index}
             key={cloud.user?.id ?? "guest"}
             cloud={cloud}
             launch={launch}

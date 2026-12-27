@@ -35,7 +35,11 @@ export function useInstall() {
             });
           return navigator.serviceWorker.ready;
         })
-        .then(() => setOffline("应用资源已缓存，练习和同步需要联网。"))
+        .then(() =>
+          setOffline(
+            "应用资源已缓存；公开题库可从本地快照读取，账号验证、同步和评测需要联网。",
+          ),
+        )
         .catch(() => setOffline("离线缓存不可用，请联网使用。"));
     } else setOffline("当前浏览器不支持离线缓存。");
     return () => {

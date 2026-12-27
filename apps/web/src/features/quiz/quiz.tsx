@@ -1,8 +1,6 @@
-import { lazy, useEffect, useRef } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { ArrowRight, Bookmark, Volume2, X } from "lucide-react";
 import { play, type Game } from "../../lib/course";
-import { questionOptions } from "../../../../../packages/query/client";
 import {
   language,
   taskTypeLabels,
@@ -16,9 +14,7 @@ import { useQuiz, type Mark } from "./use-quiz";
 import { CodeBlock } from "./components/code-block";
 import { ChoiceAnswer, WrittenAnswer } from "./components/question-answer";
 import { AnswerFeedback } from "./components/answer-feedback";
-const Speaking = lazy(() =>
-  import("../speaking/speaking").then((m) => ({ default: m.Speaking })),
-);
+import { Speaking } from "../speaking/speaking";
 export default function Quiz({
   member,
   initial,
@@ -36,9 +32,7 @@ export default function Quiz({
   save: (id: string) => void;
   saved: string[];
 }) {
-  const { data: entries } = useSuspenseQuery(
-    questionOptions(game.revision, game.loadIds),
-  );
+  const { entries } = game;
   const vm = useQuiz(game, entries, mark);
   const {
     at,
@@ -185,6 +179,7 @@ export default function Quiz({
             qid={id}
             q={q}
             version={entry.version}
+            voiceVersions={entry.voiceVersions}
             listen={play}
             onBusy={setSpeaking}
           />

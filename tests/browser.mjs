@@ -15,50 +15,52 @@ try {
   const url = app.base + "/";
   const click = (s) =>
     p.getByRole("button", { name: s, exact: true }).first().click();
-  // Hold the manifest so we can observe the real shell and local loading UI.
+  // Every cold viewport uses a fresh browser context (no persisted snapshot).
   for (const w of [1366, 390, 320]) {
-    await p.setViewportSize({ width: w, height: 900 });
-    let release;
-    const gate = new Promise((resolve) => {
-      release = resolve;
+    const cold = await browser.newPage({
+      viewport: { width: w, height: 900 },
+      serviceWorkers: "block",
     });
-    const hold = async (route) => {
+    cold.setDefaultTimeout(10000);
+    let release;
+    const gate = new Promise((r) => {
+      release = r;
+    });
+    await cold.route("**/api/public-rpc/study/snapshot*", async (route) => {
       await gate;
       await route.continue();
-    };
-    await p.route("**/api/public-rpc/study/manifest*", hold);
+    });
     try {
-      await p.goto(url, { waitUntil: "domcontentloaded" });
-      const skeleton = p.getByTestId("home-skeleton");
+      await cold.goto(url, { waitUntil: "domcontentloaded" });
+      const skeleton = cold.getByTestId("home-skeleton");
       await skeleton.waitFor();
       assert.equal(await skeleton.getAttribute("aria-busy"), "true");
       assert(
-        await p
+        await cold
           .getByRole("button", { name: "全部题库", exact: true })
           .first()
           .isEnabled(),
       );
       assert.equal(
-        await p.getByRole("button", { name: "层叠与继承" }).count(),
+        await cold.getByRole("button", { name: "层叠与继承" }).count(),
         0,
       );
-      assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
-      await p.screenshot({ path: "/tmp/bytey-skeleton-" + w + ".png" });
+      assert(
+        await cold.evaluate(() => document.body.scrollWidth <= innerWidth),
+      );
+      await cold.screenshot({ path: "/tmp/bytey-skeleton-" + w + ".png" });
     } finally {
       release();
     }
-    await p.getByRole("button", { name: "层叠与继承" }).waitFor();
-    await p.getByTestId("home-skeleton").waitFor({ state: "detached" });
-    await p.unroute("**/api/public-rpc/study/manifest*", hold);
+    await cold.getByRole("button", { name: "层叠与继承" }).waitFor();
+    await cold.getByTestId("home-skeleton").waitFor({ state: "detached" });
+    await cold.close();
   }
-  // A slow session must not block the curriculum, and a slow phrase/detail
-  // request cannot hide the nav or curriculum. No full-bank request on boot.
-  let resumeSession, resumeQuestions;
+  // Slow identity never gates public browsing, and immediately visible data
+  // cannot be written under the wrong guest identity. No per-question request.
+  let resumeSession;
   const sessionGate = new Promise((r) => {
     resumeSession = r;
-  });
-  const questionGate = new Promise((r) => {
-    resumeQuestions = r;
   });
   const observed = [];
   const log = (req) => observed.push(new URL(req.url()).pathname);
@@ -67,12 +69,7 @@ try {
     await sessionGate;
     await route.continue();
   };
-  const slowQuestions = async (route) => {
-    await questionGate;
-    await route.continue();
-  };
   await p.route("**/api/rpc/account/session", slowSession);
-  await p.route("**/api/public-rpc/study/questions?*", slowQuestions);
   try {
     await p.setViewportSize({ width: 1366, height: 900 });
     await p.goto(url, { waitUntil: "domcontentloaded" });
@@ -88,56 +85,62 @@ try {
         .first()
         .isEnabled(),
     );
-    assert(!observed.includes("/api/library"));
-    assert(!observed.includes("/api/study/manifest"));
-    assert(!observed.includes("/api/public-rpc/study/index"));
-    assert(
-      !observed.some((x) =>
-        /\/(quiz|speaking|recorder|question-list)-.*\.js$/.test(x),
-      ),
-      "lazy features not downloaded on home",
+    assert.equal(
+      observed.filter((x) => x === "/api/public-rpc/study/snapshot").length,
+      1,
     );
     resumeSession();
     await p.waitForFunction(
       () => !document.querySelector('[aria-label="层叠与继承"]').disabled,
     );
     await lesson.click();
-    await p.getByTestId("quiz-skeleton").waitFor();
+    await p.locator(".quiz h1").waitFor();
+    assert.equal(await p.getByTestId("quiz-skeleton").count(), 0);
     await p.getByRole("button", { name: "退出练习" }).click();
     await lesson.waitFor();
-    assert(!observed.includes("/api/library"));
+    assert(
+      !observed.some((x) =>
+        /\/api\/(library|study\/|public-rpc\/study\/(manifest|index|questions))/.test(
+          x,
+        ),
+      ),
+    );
   } finally {
     resumeSession();
-    resumeQuestions();
     await p.unroute("**/api/rpc/account/session", slowSession);
-    await p.unroute("**/api/public-rpc/study/questions?*", slowQuestions);
     p.off("request", log);
   }
   console.log(
-    "local suspense: nav/path independent, identity guarded, questions lazy",
+    "cold local suspense, public snapshot before identity, no lesson requests OK",
   );
-  // A failing manifest should be retryable without unmounting the real shell.
-  let failManifest = true;
-  const failedManifest = async (route) =>
-    failManifest
+  // A persistent failure shows a local recovery action after one automatic retry.
+  const failed = await browser.newPage({ serviceWorkers: "block" });
+  failed.setDefaultTimeout(10000);
+  let failSnapshot = true,
+    attempts = 0;
+  await failed.route("**/api/public-rpc/study/snapshot*", async (route) => {
+    attempts++;
+    return failSnapshot
       ? route.fulfill({ status: 503, body: "offline" })
       : route.continue();
-  await p.route("**/api/public-rpc/study/manifest*", failedManifest);
-  await p.goto(url);
-  await p.locator("main.center").getByRole("alert").waitFor();
+  });
+  await failed.goto(url);
+  await failed.locator("main.center").getByRole("alert").waitFor();
+  assert.equal(attempts, 2);
   assert(
-    await p
+    await failed
       .getByRole("button", { name: "全部题库", exact: true })
       .first()
       .isEnabled(),
   );
-  failManifest = false;
-  await p
+  failSnapshot = false;
+  await failed
     .locator("main.center")
     .getByRole("button", { name: "重试", exact: true })
     .click();
-  await p.getByRole("button", { name: "层叠与继承" }).waitFor();
-  await p.unroute("**/api/public-rpc/study/manifest*", failedManifest);
+  await failed.getByRole("button", { name: "层叠与继承" }).waitFor();
+  assert.equal(attempts, 3);
+  await failed.close();
   for (const w of [1366, 390, 320]) {
     await p.setViewportSize({ width: w, height: 900 });
     await p.goto(url);

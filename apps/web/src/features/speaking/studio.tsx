@@ -11,6 +11,10 @@ import {
   Mic,
 } from "lucide-react";
 import { stats, type Mode } from "../../../../../packages/contracts/speaking";
+import {
+  repeatReference,
+  speakingCategoryLabels,
+} from "../../../../../packages/contracts/speaking-question";
 import { Result } from "./voice-result";
 import { grade } from "./voice-utils";
 import type { Props } from "./types";
@@ -21,6 +25,7 @@ const time = (ms: number) =>
   String(Math.floor(ms / 1000) % 60).padStart(2, "0");
 export function Studio(props: Props & { mode: Mode }) {
   const { q, mode, member } = props;
+  const reference = repeatReference(q);
   const {
     clip,
     url,
@@ -53,14 +58,20 @@ export function Studio(props: Props & { mode: Mode }) {
   } = useStudio(props);
   return (
     <>
+      {mode === "interview" && q.speaking && (
+        <div className="speaking-goal">
+          <span>{speakingCategoryLabels[q.speaking.category]}</span>
+          <b>建议回答 {q.speaking.seconds} 秒</b>
+        </div>
+      )}
       {mode === "repeat" && (
         <div className="listen-card">
-          <p lang="en">{q.say}</p>
+          <p lang="en">{reference}</p>
           <div>
-            <button disabled={busy} onClick={() => say(q.say, 1)}>
+            <button disabled={busy} onClick={() => say(reference, 1)}>
               <Volume2 size={17} /> 听示范
             </button>
-            <button disabled={busy} onClick={() => say(q.say, 0.75)}>
+            <button disabled={busy} onClick={() => say(reference, 0.75)}>
               0.75× 慢听
             </button>
           </div>
@@ -78,7 +89,11 @@ export function Studio(props: Props & { mode: Mode }) {
                 ? "正在聆听"
                 : mode === "repeat"
                   ? "听完后，用英语跟读上面的句子"
-                  : "用英语回答，先说结论再解释原因"}
+                  : q.speaking?.category === "communication"
+                    ? "用自然英语完成沟通任务"
+                    : q.speaking?.category === "experience"
+                      ? "讲自己的真实经历与验证证据"
+                      : "用英语回答，先说结论再解释原因"}
             </small>
             <div className="wave" aria-hidden="true">
               {bars.map((v, i) => (
@@ -203,7 +218,7 @@ export function Studio(props: Props & { mode: Mode }) {
           <Result
             item={current}
             previous={old}
-            reference={q.say}
+            reference={reference}
             listen={say}
           />
           <button
@@ -235,7 +250,7 @@ export function Studio(props: Props & { mode: Mode }) {
                 })}{" "}
                 · {time(t.ms)}
               </span>
-              <b>{grade(t, q.say) ?? "待评测"}</b>
+              <b>{grade(t, reference) ?? "待评测"}</b>
               <ChevronRight size={16} />
             </button>
           ))}

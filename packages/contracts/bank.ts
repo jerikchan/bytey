@@ -33,6 +33,7 @@ export const patchSchema = z.strictObject({
         options: cardSchema.shape.options.nullable(),
         verification: cardSchema.shape.verification.nullable(),
         feedback: cardSchema.shape.feedback.nullable(),
+        speaking: cardSchema.shape.speaking.nullable(),
         questionType: cardSchema.shape.questionType.nullable(),
         taskType: cardSchema.shape.taskType.nullable(),
         answerMode: cardSchema.shape.answerMode.nullable(),
@@ -67,6 +68,17 @@ export function references(q: Entry["q"]) {
     q.feedback?.summary,
     ...(q.feedback?.steps ?? []),
     ...(q.feedback?.distractors?.map((x) => x.reason) ?? []),
+    q.speaking?.repeat,
+    ...(q.speaking?.keyPoints ?? []),
+    ...(q.speaking?.alternatives ?? []),
+    ...(q.speaking?.vocabulary ?? []),
+    ...(q.speaking?.vocabularyDetails ?? []).flatMap((d) => [
+      d.ipa,
+      d.meaning,
+      d.example,
+      d.exampleZh,
+      d.speech,
+    ]),
   ].join(" ");
   return [...new Set(text.match(/\b[NQETX]\d{2,}(?:-V\d+)?\b/g) || [])].filter(
     (x) => x !== q.id,
@@ -118,6 +130,7 @@ export function plan(before: Library, raw: unknown) {
       "options",
       "verification",
       "feedback",
+      "speaking",
       "questionType",
       "taskType",
       "answerMode",
@@ -141,6 +154,11 @@ export function plan(before: Library, raw: unknown) {
       !old ||
       c.impact === "major" ||
       fields.includes("code") ||
+      JSON.stringify(old.q.speaking?.keyPoints) !==
+        JSON.stringify(q.speaking?.keyPoints) ||
+      JSON.stringify(old.q.speaking?.alternatives) !==
+        JSON.stringify(q.speaking?.alternatives) ||
+      old.q.speaking?.category !== q.speaking?.category ||
       Boolean(old.q.options?.length) !== Boolean(q.options?.length) ||
       old.q.options?.[0] !== q.options?.[0] ||
       ((old.q.answerMode || q.answerMode) &&

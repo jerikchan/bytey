@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SpeakingQuestion } from "./speaking-question";
 export const questionTypeSchema = z.enum([
   "choice",
   "code-reading",
@@ -123,6 +124,7 @@ type CardShape = {
   codeLanguage?: CodeLanguage;
   verification?: z.infer<typeof verificationSchema>;
   feedback?: z.infer<typeof feedbackSchema>;
+  speaking?: SpeakingQuestion;
 };
 export function questionType(q: CardShape): QuestionType {
   return (
@@ -179,6 +181,30 @@ export function questionIssues(q: CardShape) {
       issues.push("correctIndices only for multiple");
   } else if (q.correctIndices)
     issues.push("correctIndices requires multiple mode");
+  if (q.speaking) {
+    if (q.answerMode !== "voice")
+      issues.push("speaking rubric requires explicit voice mode");
+    if (
+      new Set(q.speaking.keyPoints.map((x) => x.toLowerCase())).size !==
+      q.speaking.keyPoints.length
+    )
+      issues.push("duplicate speaking criteria");
+    if (
+      new Set(q.speaking.vocabulary.map((x) => x.toLowerCase())).size !==
+      q.speaking.vocabulary.length
+    )
+      issues.push("duplicate speaking vocabulary");
+    if (
+      q.speaking.vocabularyDetails &&
+      (q.speaking.vocabularyDetails.length !== q.speaking.vocabulary.length ||
+        q.speaking.vocabularyDetails.some(
+          (d, i) => d.term !== q.speaking!.vocabulary[i],
+        ))
+    )
+      issues.push("vocabularyDetails must match vocabulary terms in order");
+    if (q.speaking.repeat.split(/\s+/).length > 32)
+      issues.push("shadowing sentence must be at most 32 words");
+  }
   if (!q.answerMode && q.questionType === "choice" && !q.options?.length)
     issues.push("choice requires options");
   if (

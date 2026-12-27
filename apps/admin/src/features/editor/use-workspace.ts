@@ -151,6 +151,7 @@ export function useWorkspace() {
         topics: undefined,
         verification: undefined,
         feedback: undefined,
+        speaking: undefined,
         ...cardSchema.parse(JSON.parse(raw)),
         id: item.q.id,
       });

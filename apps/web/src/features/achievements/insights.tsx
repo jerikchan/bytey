@@ -1,25 +1,19 @@
 import { useState } from "react";
 import { History } from "lucide-react";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-  api,
-  queryClient,
-  studyIndexOptions,
-} from "../../../../../packages/query/client";
+import { api, queryClient } from "../../../../../packages/query/client";
 import type { Change } from "../../../../../packages/contracts/study";
 import type { Cloud } from "../progress/use-study";
 export function Insights({
   cloud: c,
   launch,
-  revision,
+  index: data,
 }: {
-  revision: number;
+  index: import("../../../../../packages/contracts/study-read").StudyIndex;
   cloud: Cloud;
   launch: (ids: string[], title: string) => void;
 }) {
   const [history, show] = useState<Change[]>([]),
     [hint, setHint] = useState("");
-  const { data } = useSuspenseQuery(studyIndexOptions(revision));
   const cards = Object.fromEntries(data.items.map((q) => [q.id, q]));
   const list = Object.entries(c.p.review || {}).filter(([id]) => cards[id]);
   const due = list

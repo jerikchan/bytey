@@ -76,6 +76,7 @@ export const adminRouter = {
                   difficulty: q.difficulty ?? null,
                   topics: q.topics ?? null,
                   feedback: q.feedback ?? null,
+                  speaking: q.speaking ?? null,
                 },
               },
             ],

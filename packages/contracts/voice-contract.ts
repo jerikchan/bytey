@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  speakingCategorySchema,
+  speakingPointSchema,
+} from "./speaking-question";
 import { idSchema } from "./schemas";
 import { maxSeconds } from "./speaking";
 export const maxAudio = maxSeconds * 32000 + 44;
@@ -31,6 +35,12 @@ export const reportSchema = z.object({
     fluency: score,
   }),
   overall: score,
+  rubric: z
+    .object({
+      category: speakingCategorySchema,
+      points: z.array(speakingPointSchema).min(2).max(5),
+    })
+    .optional(),
   strength: z.string(),
   missing: z.array(z.string()),
   better: z.string(),

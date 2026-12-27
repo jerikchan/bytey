@@ -1,9 +1,11 @@
+import type { StudyManifest } from "../../../../packages/contracts/study-read";
 import type { Entry } from "../../../../packages/contracts/contracts";
 export * from "../../../../packages/contracts/progress";
 export type Card = Entry["q"];
 export type Game = {
   ids: string[];
-  loadIds: string[];
+  entries: Record<string, Entry>;
+  manifest: StudyManifest;
   revision: number;
   name: string;
   oral: boolean;

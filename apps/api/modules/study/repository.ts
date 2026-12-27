@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { compatibleVoiceVersion } from "./voice-versions";
 import type { Library } from "../../../../packages/contracts/bank";
 export const latest = async (db: D1Database) =>
   (await db.prepare("SELECT max(id) n FROM releases").first<number>("n")) || 0;
@@ -50,7 +51,7 @@ export async function studyManifest(db: D1Database, revision: number) {
 export async function studyIndex(db: D1Database, revision: number) {
   const rows = await db
     .prepare(
-      "SELECT i.qid id, json_extract(q.payload,'$.title') title, json_extract(q.payload,'$.en') en, json_extract(q.payload,'$.zh') zh, json_extract(q.payload,'$.p') p, json_type(q.payload,'$.options')='array' single, json_extract(q.payload,'$.questionType') questionType, json_extract(q.payload,'$.taskType') taskType, json_extract(q.payload,'$.answerMode') answerMode, json_extract(q.payload,'$.difficulty') difficulty, json_extract(q.payload,'$.topics') topics FROM release_items i JOIN questions q ON q.id=i.qid AND q.version=i.version WHERE i.release=? AND i.qid NOT IN (SELECT value FROM releases r,json_each(r.course,'$.archived') WHERE r.id=i.release) ORDER BY i.slot,i.qid",
+      "SELECT i.qid id, json_extract(q.payload,'$.title') title, json_extract(q.payload,'$.en') en, json_extract(q.payload,'$.zh') zh, json_extract(q.payload,'$.p') p, json_type(q.payload,'$.options')='array' single, json_extract(q.payload,'$.questionType') questionType, json_extract(q.payload,'$.taskType') taskType, json_extract(q.payload,'$.answerMode') answerMode, json_extract(q.payload,'$.difficulty') difficulty, json_extract(q.payload,'$.topics') topics, json_extract(q.payload,'$.speaking.category') speakingCategory, json_extract(q.payload,'$.speaking.seconds') speakingSeconds FROM release_items i JOIN questions q ON q.id=i.qid AND q.version=i.version WHERE i.release=? AND i.qid NOT IN (SELECT value FROM releases r,json_each(r.course,'$.archived') WHERE r.id=i.release) ORDER BY i.slot,i.qid",
     )
     .bind(revision)
     .all<
@@ -59,13 +60,24 @@ export async function studyIndex(db: D1Database, revision: number) {
   return {
     revision,
     items: rows.results.map(
-      ({ questionType, taskType, answerMode, difficulty, topics, ...r }) => ({
+      ({
+        questionType,
+        taskType,
+        answerMode,
+        difficulty,
+        topics,
+        speakingCategory,
+        speakingSeconds,
+        ...r
+      }) => ({
         ...r,
         single: Boolean(r.single) && answerMode !== "multiple",
         ...(questionType ? { questionType } : {}),
         ...(taskType ? { taskType } : {}),
         ...(answerMode ? { answerMode } : {}),
         ...(difficulty ? { difficulty } : {}),
+        ...(speakingCategory ? { speakingCategory } : {}),
+        ...(speakingSeconds ? { speakingSeconds } : {}),
         ...(topics
           ? { topics: typeof topics === "string" ? JSON.parse(topics) : topics }
           : {}),
@@ -73,6 +85,28 @@ export async function studyIndex(db: D1Database, revision: number) {
     ),
   };
 }
+type DetailRow = {
+  slot: number;
+  version: number;
+  epoch: number;
+  payload: string;
+  voiceVersions: string;
+};
+const detailSelect = `SELECT i.slot,i.version,current.epoch,current.payload,
+  CASE WHEN json_type(current.payload,'$.speaking.vocabularyDetails')='array'
+  THEN (SELECT json_group_array(prior.version) FROM questions prior WHERE ${compatibleVoiceVersion})
+  ELSE '[]' END AS voiceVersions
+  FROM release_items i JOIN questions current ON current.id=i.qid AND current.version=i.version
+  WHERE i.release=?`;
+const detailEntry = (r: DetailRow) => ({
+  slot: r.slot,
+  version: r.version,
+  epoch: r.epoch,
+  q: JSON.parse(r.payload),
+  ...(r.voiceVersions !== "[]"
+    ? { voiceVersions: JSON.parse(r.voiceVersions) }
+    : {}),
+});
 export async function studyQuestions(
   db: D1Database,
   revision: number,
@@ -80,17 +114,25 @@ export async function studyQuestions(
 ) {
   const rows = await db
     .prepare(
-      "SELECT i.slot,i.version,q.epoch,q.payload FROM release_items i JOIN questions q ON q.id=i.qid AND q.version=i.version WHERE i.release=? AND i.qid IN (SELECT value FROM json_each(?)) ORDER BY i.qid",
+      detailSelect +
+        " AND i.qid IN (SELECT value FROM json_each(?)) ORDER BY i.qid",
     )
     .bind(revision, JSON.stringify(ids))
-    .all<{ slot: number; version: number; epoch: number; payload: string }>();
-  return {
-    revision,
-    items: rows.results.map((r) => ({
-      slot: r.slot,
-      version: r.version,
-      epoch: r.epoch,
-      q: JSON.parse(r.payload),
-    })) as import("../../../../packages/contracts/contracts").Entry[],
+    .all<DetailRow>();
+  return { revision, items: rows.results.map(detailEntry) } as {
+    revision: number;
+    items: import("../../../../packages/contracts/contracts").Entry[];
   };
+}
+export async function studySnapshot(db: D1Database, revision: number) {
+  const [release, rows] = await db.batch<Record<string, unknown>>([
+    db.prepare("SELECT course FROM releases WHERE id=?").bind(revision),
+    db.prepare(detailSelect + " ORDER BY i.slot,i.qid").bind(revision),
+  ]);
+  if (!release.results.length) return null;
+  return {
+    ...JSON.parse(String(release.results[0].course)),
+    revision,
+    items: (rows.results as DetailRow[]).map(detailEntry),
+  } as import("../../../../packages/contracts/study-read").StudySnapshot;
 }

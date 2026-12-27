@@ -1,11 +1,11 @@
-import { lazy } from "react";
 import { BookOpen, CheckCircle2, CircleX, Volume2 } from "lucide-react";
 import type { Entry } from "../../../../../../packages/contracts/contracts";
 import { language } from "../../../../../../packages/contracts/question";
-import { play, sources } from "../../../lib/course";
+import { play } from "../../../lib/course";
 import { Region } from "../../../components/region";
+import { VocabularyList } from "./vocabulary-list";
 import { CodeBlock } from "./code-block";
-const Verification = lazy(() => import("./verification"));
+import Verification from "./verification";
 export function AnswerFeedback({
   q,
   oral,
@@ -78,6 +78,25 @@ export function AnswerFeedback({
           <Verification code={q.code} kind={q.verification} />
         </Region>
       )}
+      {oral && q.speaking && (
+        <section className="feedback-section speaking-reference">
+          <h3>核心词汇</h3>
+          <VocabularyList speaking={q.speaking} busy={busy} />
+          <details>
+            <summary>可接受的其他回答方向</summary>
+            <ul>
+              {q.speaking.alternatives.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ul>
+          </details>
+          {q.speaking.category === "experience" && (
+            <p className="voice-note">
+              英文参考是虚构场景的示范；请使用自己的真实经历和证据。
+            </p>
+          )}
+        </section>
+      )}
       {q.say && (
         <details className="spoken" open={oral}>
           <summary>英文参考回答</summary>
@@ -115,25 +134,24 @@ export function AnswerFeedback({
           />
         </details>
       ))}
-      <details>
-        <summary>
-          {sources[q.kind]}
-          {selected ? " · 选项为自编" : ""}
-        </summary>
-        {q.refs.length
-          ? q.refs.map((r, i) => (
-              <a
-                className="link"
-                href={r}
-                target="_blank"
-                rel="noreferrer"
-                key={r}
-              >
-                {i + 1}. {new URL(r).hostname}
-              </a>
-            ))
-          : "自主整理的练习"}
-      </details>
+      {!!q.refs.length && (
+        <details className="reference-sources">
+          <summary>参考资料</summary>
+          <ul>
+            {q.refs.map((r) => {
+              const url = new URL(r);
+              return (
+                <li key={r}>
+                  <a className="link" href={r} target="_blank" rel="noreferrer">
+                    {url.hostname}
+                    {url.pathname === "/" ? "" : url.pathname}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
     </>
   );
 }

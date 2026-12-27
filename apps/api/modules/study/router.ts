@@ -9,6 +9,7 @@ import {
   studyManifest,
   studyIndex,
   studyQuestions,
+  studySnapshot,
 } from "./repository";
 import { studyQuestionBatchSize } from "../../../../packages/contracts/study-read";
 type PublicContext = { db: Env["DB"]; cache: { etag?: string } };
@@ -44,6 +45,14 @@ const rpc = new RPCHandler({
       const revision = await head(context.db);
       context.cache.etag = '"rpc-catalog-' + revision + '"';
       return { revision };
+    }),
+    snapshot: p.study.snapshot.handler(async ({ input, context }) => {
+      const revision = input.release ?? (await head(context.db));
+      const data = await studySnapshot(context.db, revision);
+      if (!data) throw new ORPCError("NOT_FOUND", { message: "未知题库版本" });
+      if (input.release === undefined)
+        context.cache.etag = '"rpc-snapshot-v1-' + revision + '"';
+      return data;
     }),
     manifest: p.study.manifest.handler(async ({ context }) => {
       const revision = await head(context.db);

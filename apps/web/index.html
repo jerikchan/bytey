@@ -13,6 +13,43 @@
     <link rel="icon" href="/icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Bytey 小字节 · 前端面试闯关</title>
+    <script>
+      // A failed module fetch or initialization must never leave a blank page.
+      (() => {
+        let timer;
+        function fail(message) {
+          const root = document.getElementById("root");
+          if (!root || root.childElementCount) return;
+          const box = document.createElement("main");
+          box.style.cssText = "max-width:480px;margin:18vh auto;padding:24px;font:16px/1.6 system-ui,sans-serif;color:#344054";
+          const title = document.createElement("h1");
+          title.textContent = "应用暂时无法启动";
+          const note = document.createElement("p");
+          note.textContent = "请检查网络并重新加载。你的本地题库和学习记录不会被清除。";
+          const retry = document.createElement("button");
+          retry.textContent = "重新加载";
+          retry.style.cssText = "padding:12px 24px;border:0;border-radius:12px;background:#19875e;color:white;font:inherit;cursor:pointer";
+          retry.onclick = () => location.reload();
+          const info = document.createElement("details");
+          const summary = document.createElement("summary");
+          summary.textContent = "技术详情";
+          const code = document.createElement("p");
+          code.textContent = message;
+          info.append(summary, code);
+          box.append(title, note, retry, info);
+          root.append(box);
+        }
+        addEventListener("error", (event) => {
+          if (event.target instanceof HTMLScriptElement || event instanceof ErrorEvent)
+            fail(event.message || "应用脚本加载失败");
+        }, true);
+        addEventListener("unhandledrejection", (event) => {
+          fail(event.reason?.message || "应用初始化失败");
+        });
+        timer = setTimeout(() => fail("应用启动超时"), 12000);
+        addEventListener("pagehide", () => clearTimeout(timer), { once: true });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

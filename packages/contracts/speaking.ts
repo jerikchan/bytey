@@ -1,3 +1,4 @@
+import type { SpeakingCategory, SpeakingPoint } from "./speaking-question";
 export type Mode = "repeat" | "interview";
 export type Report = {
   scores: {
@@ -8,6 +9,7 @@ export type Report = {
     fluency: number;
   };
   overall: number;
+  rubric?: { category: SpeakingCategory; points: SpeakingPoint[] };
   strength: string;
   missing: string[];
   better: string;

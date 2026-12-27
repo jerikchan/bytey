@@ -14,12 +14,22 @@ pnpm typecheck
 pnpm build
 pnpm test
 pnpm run test:ui
+pnpm run test:snapshot
 pnpm run test:voice
 pnpm run test:ux
 pnpm run test:editorial
+pnpm run test:speaking-bank
 ```
 
 构建会生成 API 规范、Worker 模块和 out 静态目录。Linux 默认使用打包的无头 Chromium，其他系统可指定 CHROME_BIN。语音回归使用模拟模型，避免测试消耗真实 AI 配额。执行 `pnpm dev` 会在本机启动带 178 道初始题的临时验收站点，仅使用本地数据库。先运行一次 build，源文件变化后重新构建、启动。开发服务器重启会清空本地练习数据。
+
+## v3.3 口语专项（仅验收环境）
+
+- 独立英语口语目录展示 51 道专用 voice 题（17 道原题升级、34 道新增）：面试沟通 12、技术问答 21、场景分析 10、项目经历 8。普通题从全部题库的口述入口进入，不再混进专项。
+- 面试题有 15–120 秒目标、自然英文示例、独立短句、逐题评分点、允许的替代答案和词汇；项目示例均为虚构表达样例，不代表真实学习者经历。口语目录支持分类、搜索、随机练习和收藏。
+- 按历史 question version 获取评分标准，模型只针对校对后的转写评估关键点；服务端按完全/部分/缺失汇总内容分，并按分类权重合成总分。节奏为基于原始转写的估计；跟读为短句原始转写词级匹配，不等价于发音评估。旧版题和报告仍兼容。
+- `packages/database/speaking-draft.ts` 为可审查的发布补丁；题库 API 和管理端完整支持新字段。无 D1 schema 迁移。历史答题/录音记录仍按原题版本保存，本题录音列表仅查询当前题版本。
+- 验收包含 mock Workers AI 的端到端 Rubric 测试、浏览器口语分类/筛选/跟读入口、旧版回归；不将 mock 当成真实 AI 模型准确度验收。
 
 ## v3.2 题库与作答体验（仅验收环境）
 
@@ -39,12 +49,12 @@ pnpm run test:editorial
 
 ## 项目组织
 
-- apps/web 使用 React、Vite、TanStack Router、Query 和 Suspense。首次进入时立即渲染导航，并行请求公开课程目录与会话。学习路径、题目列表、练习及口语组件使用局部 Suspense/错误边界。账号/进度尚未确认时仍可浏览目录，但禁止作答或写入游客进度，防止误写已登录用户记录。题库按发布版本加载索引与关卡详情，当前/下一关按需预取；不逐题请求。返回前台、退出练习及空闲期间检查新版本。
+- apps/web 使用 React、Vite、TanStack Router、Query 和 Suspense。首次进入时立即渲染导航，并行请求公开课程目录与会话。学习路径、题目列表、练习及口语组件使用局部 Suspense/错误边界。账号/进度尚未确认时仍可浏览目录，但禁止作答或写入游客进度，防止误写已登录用户记录。v3.4 公开题库通过单个版本快照加载，内存 Query 缓存派生课程、题库索引、题目字典；IndexedDB 原子持久化最近版本。首次无缓存时显示局部 Skeleton，之后切换页面、关卡、单题、例句无需题库详情请求。回到前台、退出练习及空闲时后台检查发布版本，不整页刷新。
 - apps/admin 提供题目编辑、跨关移动、重练标记和 AI 访问令牌管理。
 - apps/api 使用 Hono 作为 HTTP 宿主，按 study、account、progress、admin、bank、speaking 划分模块，统一使用 oRPC 实现站内业务接口。Better Auth 与对外 AI REST API 保持原协议。
 - packages/contracts 共享 Zod、发布校验、学习规则与语音评分工具。packages/query 管理类型化查询。packages/auth 与 packages/database 管理 Better Auth、Drizzle 表和 D1 迁移。
 - 业务数据以 D1 为准。课程清单按批次存入 releases.course，release_items 关联题目版本与关卡，questions 保留历史内容。journal 保存原始事件，members.progress 保存当前掌握状态。seed.json 仅用于初始化及测试。公开练习题包含参考答案，不适合保密考试。
-- PWA 预缓存入口与必要静态资源，按需加载的 JS 在使用后缓存，排除 API 和管理端。游客进度在 localStorage，用户录音在本机 IndexedDB。登录用户作答在线提交，未成功的操作仅在当前页面内存中保留，退出前请确认同步。清理站点数据会删除本机记录。
+- PWA 在后台预缓存完整小型静态资源图，线上导航优先新入口，连接失败时回退已缓存入口，保留上一代资源；排除 API 和管理端。公开题库快照独立存于 IndexedDB，不缓存私有账号或评测。游客进度在 localStorage，用户录音在本机 IndexedDB。登录用户作答在线提交，未成功的操作仅在当前页面内存中保留，退出前请确认同步。清理站点数据会删除本机记录。
 
 ## oRPC 分层与目录
 
@@ -54,7 +64,7 @@ pnpm run test:editorial
 - `apps/web/src/`：app 启动与页面状态编排、routes 页面/懒加载边界、layouts 导航、features 按业务领域（account、achievements、learning-path、progress、question-bank、quiz、speaking）组织 UI 与逻辑；components 与 lib 为公共组件/工具。
 - `apps/admin/src/`：app 会话与 Query Provider，features/editor 管理题库编辑工作区、侧栏、表单和工作区状态，features/tokens 管理 AI 令牌。
 
-站内全部业务请求通过 oRPC：公开 `study.catalog / manifest / index / questions`；私有 `sync / history / account.session / account.claimOwner / admin.overview / admin.library / admin.publish / admin.tokens.list / issue / revoke / speaking.history / transcribe / evaluate / delete`。录音使用 oRPC multipart File（非 base64 JSON），上限为 120 秒 WAV。私有端点使用 `/api/rpc`，公开端点使用 `/api/public-rpc` 的 GET RPCLink；不使用凭证发起公开请求。外部 AI 不必安装 JavaScript SDK，继续使用稳定的 `/api/bank/v1/*` REST + OpenAPI + Bearer Token，原有 REST 路径也保留兼容先前缓存的页面和 PWA。
+站内全部业务请求通过 oRPC：公开 `study.catalog / snapshot / manifest / index / questions`；私有 `sync / history / account.session / account.claimOwner / admin.overview / admin.library / admin.publish / admin.tokens.list / issue / revoke / speaking.history / transcribe / evaluate / delete`。录音使用 oRPC multipart File（非 base64 JSON），上限为 120 秒 WAV。私有端点使用 `/api/rpc`，公开端点使用 `/api/public-rpc` 的 GET RPCLink；不使用凭证发起公开请求。外部 AI 不必安装 JavaScript SDK，继续使用稳定的 `/api/bank/v1/*` REST + OpenAPI + Bearer Token，原有 REST 路径也保留兼容先前缓存的页面和 PWA。
 
 ## 学习端读取 API
 
@@ -62,12 +72,13 @@ pnpm run test:editorial
 
 | oRPC procedure（兼容 REST 路径）                                  | 用途                                                                    | 缓存                  |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------- |
+| study.snapshot（oRPC GET） | 完整发布快照（可指定 release；缺省为当前版本），学习端唯一题库数据请求 | 最新 ETag，指定版本 immutable |
 | study.manifest（GET /api/study/manifest）                         | 最新发布版本、课程结构、题号与掌握度 epoch                              | ETag 重新验证         |
 | study.index（GET /api/study/index?release=1）                     | 题号、标题、英文/中文题干、优先级、是否单选及可选题型/标签/难度；进入题库/复习/口语时加载 | 版本化、24h immutable |
 | study.questions（GET /api/study/questions?release=1&ids=N01,N02） | 指定发布版本内完整题目，最多 40 个不同题号；超限 400，未知版本/题目 404 | 版本化、24h immutable |
 | study.catalog（GET /api/catalog）                                 | 轻量发布版本检查，练习期间不切换版本                                    | ETag 重新验证         |
 
-目录固定在页面启动的 release，详情、索引以及语音/作答使用对应题目版本。发布或回滚不会改变旧版本快照。详情批量查询按 release + 排序后的题号集缓存，超大关卡分批并限制并发。正常网络在页面可用后预取一个关卡，省流量/2G 则跳过推测性预取。题库列表一次展示 50 条，可继续加载；搜索索引仍按整个发布版本下载（不包含答案、选项、代码、解析），未来超大题库可进一步改造为服务端分页搜索。无需新增数据库迁移，也无需新增离线题库缓存。
+v3.4 学习端的完整快照包含课程、题目正文、判分 epoch / version 和可兼容口语录音版本，含归档记录以保留历史一致性，列表本地排除归档。索引和题目字典由同一份快照派生，不再分批请求或预取详情；旧 manifest/index/questions 与 REST 接口保留兼容旧客户端。首次没有有效缓存时请求一次最新快照；临时网络/服务故障只重试一次，非临时错误保留手动重试。后续 IndexedDB 读取有效快照，后台轻量 catalog 检查版本，下载候选快照并完整校验后，在非练习、无未同步操作时原子切换。正在作答固定自己的快照；新版本同步失败继续使用旧快照。IndexedDB 不可用时降级为网络及内存，不新增离线写入/冲突合并。公开题库版本单调递增，回滚生成新 release；如果维护人员直接破坏性重置数据库，应同步清理公开快照缓存或更换缓存命名版本。
 
 ## 验收要点
 
@@ -97,3 +108,9 @@ npx wrangler deploy --config wrangler.production.jsonc
 本版支持游客与邮箱密码登录。邮箱登录不依赖邮件服务，目前未启用邮件验证和密码重置。
 
 题目源自个人整理的面试资料。A 类为候选人所述主题，B 类为公开题库题意，C 类为改编，D 类为模拟。练习选项为自编，题目不代表公司确认的逐字原题。
+
+### v3.3.1 口语词汇与解析 UX
+51 道口语题的核心词汇补齐美式 IPA、技术语境中文释义和原创双语例句，支持词汇、例句分别朗读。只有真实引用时显示参考资料；移除无来源的占位区块。词汇补充不改变掌握度，旧录音仅在内容与评分标准完全相同（忽略 vocabularyDetails）且 epoch 相同的情况下兼容。
+
+### v3.4 学习端快照 UX（仅验收环境）
+常用学习页面和口语 UI 静态导入，组件职责仍分离。原录音存储与题库共用 Dexie 依赖，保留用户主动开启麦克风、转写和评测的异步边界。版本激活保持历史录音兼容并按 epoch 重新计算掌握度；不变更 D1 和题库发布 API。
