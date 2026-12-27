@@ -17,3 +17,16 @@ for (const f of fs
     f,
   );
 }
+
+const build = JSON.parse(fs.readFileSync("out/version.json", "utf8"));
+assert.equal(
+  build.version,
+  JSON.parse(fs.readFileSync("package.json", "utf8")).version,
+);
+assert.match(build.buildId, /^[a-f0-9]{16}$/);
+assert(
+  fs
+    .readFileSync("out/index.html", "utf8")
+    .includes('name="bytey-build" content="' + build.buildId + '"'),
+);
+assert(fs.readFileSync("out/sw.js", "utf8").includes(build.buildId));

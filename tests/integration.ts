@@ -62,6 +62,10 @@ try {
     .first<string>("code");
   assert.equal((await rpc.account.session())?.id, id);
   assert.equal(await privateClient().account.session(), null);
+  assert.deepEqual(await privateClient().account.providers(), {
+    github: false,
+    google: false,
+  });
   await assert.rejects(rpc.admin.overview(), { code: "FORBIDDEN" });
   await assert.rejects(rpc.account.claimOwner({ code: "0".repeat(48) }), {
     code: "FORBIDDEN",

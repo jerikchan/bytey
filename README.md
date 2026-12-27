@@ -90,7 +90,7 @@ v3.4 学习端的完整快照包含课程、题目正文、判分 epoch / versio
 
 ## 部署边界
 
-默认 wrangler.jsonc 仅指向验收环境；wrangler.production.jsonc 独立指向生产 Worker 和新生产库。生产 Git 自动发布已暂停，主分支合并不会自动部署生产。手动上线前先验收、检查绑定与迁移，并使用 Cloudflare Secrets 为不同环境配置独立随机 BETTER_AUTH_SECRET。不要把访问令牌、数据库授权码或用户资料放进 Git。只有管理员浏览器会话可以签发、撤销令牌。API 自动发布和回滚只允许当前验收地址与本地测试地址。生产发布保留人工审批，分支不含生产自动发布任务。
+默认 wrangler.jsonc 仅指向验收环境；wrangler.production.jsonc 独立指向生产 Worker 和新生产库。生产使用 Cloudflare Workers Builds 从 main 自动构建部署应用代码；题库发布、数据库迁移和破坏性操作均不随自动构建执行。手动上线前先验收、检查绑定与迁移，并使用 Cloudflare Secrets 为不同环境配置独立随机 BETTER_AUTH_SECRET。不要把访问令牌、数据库授权码或用户资料放进 Git。只有管理员浏览器会话可以签发、撤销令牌。API 自动发布和回滚只允许当前验收地址与本地测试地址。生产发布保留人工审批，自动部署不改变 AI 发布和回滚权限。
 
 生产部署命令（仅经人工确认后执行）：
 
@@ -103,9 +103,9 @@ npx wrangler d1 migrations list DB --config wrangler.production.jsonc --remote
 npx wrangler deploy --config wrangler.production.jsonc
 ```
 
-新生产库已应用 0001–0004，写入 Wrangler 迁移账本并初始化 178 道题的 release 1。以后只应用新迁移；不要重跑 seed 或清空现有库。原生产版本与旧库用于紧急回退，不自动恢复旧 OAuth 配置。
+新生产库已应用 0001–0004，写入 Wrangler 迁移账本并初始化 178 道题的 release 1。以后只应用新迁移；不要重跑 seed 或清空现有库。原生产版本与旧库用于紧急回退；不要自动重置生产库。
 
-本版支持游客与邮箱密码登录。邮箱登录不依赖邮件服务，目前未启用邮件验证和密码重置。
+本版支持游客与邮箱密码登录，生产按配置支持 GitHub 和 Google。邮箱登录不依赖邮件服务，目前未启用邮件验证和密码重置。
 
 题目源自个人整理的面试资料。A 类为候选人所述主题，B 类为公开题库题意，C 类为改编，D 类为模拟。练习选项为自编，题目不代表公司确认的逐字原题。
 
@@ -114,3 +114,17 @@ npx wrangler deploy --config wrangler.production.jsonc
 
 ### v3.4 学习端快照 UX（仅验收环境）
 常用学习页面和口语 UI 静态导入，组件职责仍分离。原录音存储与题库共用 Dexie 依赖，保留用户主动开启麦克风、转写和评测的异步边界。版本激活保持历史录音兼容并按 epoch 重新计算掌握度；不变更 D1 和题库发布 API。
+
+
+## v3.5 应用自动更新与登录
+
+应用版本来自根 package.json；构建 ID 依据前端静态资源图、Service Worker 和应用版本生成；题库修订来自当前已激活的公开快照，三者相互独立。发布时生成 /version.json 及 HTML 元数据。Service Worker 启动、回前台、恢复网络及空闲定期后台检查新构建；验证静态资源完整后等待激活。答题（含录音）、未同步操作、存储失败及打开对话框期间不自动重载。更新检查或安装失败继续使用当前版本；从学习设置可检查并手动更新。更新不清除 IndexedDB、localStorage 或登录 Cookie。首次从旧版 PWA 升级可能需要重新打开应用或在线刷新一次；需在真实 iOS/Android 上验收。
+
+### 登录配置
+
+- 验收 Worker 不设置 SOCIAL_AUTH_ENABLED，不需要第三方 OAuth 密钥，保持游客和邮箱登录。生产 Worker 设 SOCIAL_AUTH_ENABLED=true。服务端只有在对应 client ID 和 secret 均存在时才启用 provider；oRPC account.providers 只返回布尔值，前端保留不可点击的未配置选项。
+- GitHub：使用已有 OAuth App，Authorization callback URL 为 `https://bytey.jerikchan.workers.dev/api/auth/callback/github`。
+- Google：Web application OAuth client，Authorized redirect URI 为 `https://bytey.jerikchan.workers.dev/api/auth/callback/google`。
+- 仅在生产 Worker Secrets 中设置 GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET、GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET；绝不写入 Git、前端或构建环境。配置完整即启用，无需修改源码。Better Auth 负责 OAuth state、回调、账号关联与会话，Hono 限定可用 provider、固定同源跳转与限流。
+- 验收命令：`pnpm test:oauth` 验证 provider 状态、授权 URL、无效回调状态和调用者参数限制；`pnpm test:update` 启动本地浏览器模拟两次静态发布，验证练习中延迟激活、坏版本回退、手动重试。
+- 自动部署：Cloudflare Workers Builds 监听 main，构建运行 pnpm install --frozen-lockfile、pnpm typecheck、pnpm build，部署使用 wrangler.production.jsonc；不执行 D1 迁移或题库发布。

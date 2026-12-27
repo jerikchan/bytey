@@ -8,7 +8,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
-    "BETTER_AUTH_URL": "https://bytey.jerikchan.workers.dev"
+    "BETTER_AUTH_URL": "https://bytey.jerikchan.workers.dev",
+    "SOCIAL_AUTH_ENABLED": "true"
   },
   "ai": {
     "binding": "AI",

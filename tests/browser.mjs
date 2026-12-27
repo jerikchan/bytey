@@ -196,7 +196,8 @@ try {
   );
   await click("学习设置");
   await p.getByText("应用资源已缓存", { exact: false }).waitFor();
-  assert.equal(await p.getByText(/GitHub|Google|第三方登录/).count(), 0);
+  assert(await p.getByRole("button", { name: "GitHub 登录" }).isDisabled());
+  assert(await p.getByRole("button", { name: "Google 登录" }).isDisabled());
   await click("邮箱注册");
   await p.fill("[name=name]", "Test");
   await p.fill("[name=email]", crypto.randomUUID() + "@example.com");

@@ -1,3 +1,4 @@
+import { appBuild } from "../../app/use-app-update";
 import { Account } from "./account-panel";
 import type { StudyView } from "../../app/use-study-page";
 const panda = "/panda.webp";
@@ -8,22 +9,57 @@ export function SettingsPanel({
   p,
   record,
   closeSettings,
+  manifest,
 }: Pick<
   StudyView,
-  "installState" | "cloud" | "ready" | "p" | "record" | "closeSettings"
+  | "installState"
+  | "cloud"
+  | "ready"
+  | "p"
+  | "record"
+  | "closeSettings"
+  | "manifest"
 >) {
-  const { install, setInstall, standalone, offline } = installState;
+  const {
+    install,
+    setInstall,
+    standalone,
+    offline,
+    status,
+    candidate,
+    checkUpdate,
+    applyUpdate,
+  } = installState;
   return (
     <>
       {" "}
       <div className="aboutBytey">
         <img src={panda} alt="Bytey，一只喜欢编程的小熊猫" />
         <div>
-          <h2>Bytey 小字节 · 3.4</h2>
+          <h2>Bytey 小字节 · {appBuild.version}</h2>
           <div lang="en">A little smarter, byte by byte.</div>
         </div>
       </div>
       <Account cloud={cloud} />
+      <section className="installPanel">
+        <h3>应用更新</h3>
+        <p>
+          构建 {appBuild.buildId || "开发环境"} · 题库修订{" "}
+          {manifest?.revision ?? "—"}
+        </p>
+        <p role="status">
+          {status}
+          {candidate ? " · " + candidate.version : ""}
+        </p>
+        <div className="cloud-actions">
+          <button onClick={() => void checkUpdate()}>检查更新</button>
+          {candidate && (
+            <button disabled={cloud.reloadBlocked} onClick={applyUpdate}>
+              立即更新
+            </button>
+          )}
+        </div>
+      </section>
       {offline && (
         <section className="installPanel">
           <h3>{standalone ? "已在独立窗口运行" : "添加到主屏幕"}</h3>
