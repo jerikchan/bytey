@@ -128,6 +128,39 @@ try {
     isMobile: true,
     hasTouch: true,
   });
+  // A deterministic browser-managed recognizer: no mic, remote recognition
+  // provider or Bytey speech endpoint is contacted by this test.
+  await page.addInitScript(() => {
+    const mock = (window.__dictation = {
+      starts: 0,
+      aborts: 0,
+      stops: 0,
+      last: null,
+    });
+    class Recognition {
+      start() {
+        mock.starts++;
+        mock.last = this;
+        this.onstart?.();
+      }
+      stop() {
+        mock.stops++;
+        this.onend?.();
+      }
+      abort() {
+        mock.aborts++;
+        this.onend?.();
+      }
+    }
+    Object.defineProperty(window, "SpeechRecognition", {
+      value: undefined,
+      configurable: true,
+    });
+    Object.defineProperty(window, "webkitSpeechRecognition", {
+      value: Recognition,
+      configurable: true,
+    });
+  });
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -194,11 +227,66 @@ try {
     );
   };
   await assertNoFocusZoomTrigger();
-  await page.locator("#question-draft").fill("log 0, commit 42");
+  const draftInput = page.locator("#question-draft");
+  await draftInput.fill("log 0, commit 42");
+  await draftInput.evaluate((el) =>
+    el.setSelectionRange(el.value.length, el.value.length),
+  );
+  const transcriptions = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/speaking/transcribe")) transcriptions.push(r.url());
+  });
+  assert.equal(await page.getByLabel("听写语言").inputValue(), "en-US");
+  await click("语音输入");
+  assert.equal(
+    await page.evaluate(() => window.__dictation.last.lang),
+    "en-US",
+  );
+  assert.equal(await draftInput.getAttribute("readonly"), "");
+  assert(await page.getByRole("button", { name: "查看参考答案" }).isDisabled());
+  await page.evaluate(() => {
+    window.__dictation.last.onresult({
+      resultIndex: 0,
+      results: [{ isFinal: false, 0: { transcript: "then" } }],
+    });
+  });
+  assert.equal(await draftInput.inputValue(), "log 0, commit 42");
+  assert.equal(await page.locator(".dictation-preview").innerText(), "then");
+  await page.evaluate(() => {
+    const result = { isFinal: true, 0: { transcript: "then two" } };
+    window.__dictation.last.onresult({ resultIndex: 0, results: [result] });
+    window.__dictation.last.onresult({ resultIndex: 0, results: [result] }); // duplicate callback
+  });
+  assert.equal(await draftInput.inputValue(), "log 0, commit 42 then two");
+  await click("停止听写");
+  assert(await page.getByRole("button", { name: "查看参考答案" }).isEnabled());
+  assert.equal(await draftInput.getAttribute("readonly"), null);
+  await page.getByLabel("听写语言").selectOption("zh-CN");
+  await draftInput.evaluate((el) => el.setSelectionRange(0, 0));
+  await click("语音输入");
+  assert.equal(
+    await page.evaluate(() => window.__dictation.last.lang),
+    "zh-CN",
+  );
+  await page.evaluate(() => {
+    window.__dictation.last.onresult({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: "输出" } }],
+    });
+    window.__dictation.last.onerror({ error: "network" });
+  });
+  await page
+    .getByText("浏览器语音识别暂时无法联网。可使用系统键盘听写。")
+    .waitFor();
+  assert.equal(await draftInput.inputValue(), "输出log 0, commit 42 then two");
+  assert.equal(await draftInput.getAttribute("readonly"), null);
+  assert.deepEqual(transcriptions, []);
   await click("查看参考答案");
+  assert.equal(await page.getByRole("button", { name: "语音输入" }).count(), 0);
   await click("已掌握 +10 XP");
   await click("完成并返回");
   await launch("Q11");
+  assert.equal(await page.getByLabel("听写语言").inputValue(), "zh-CN");
   await page.locator("#question-draft").fill("A C F B D E");
   await click("查看参考答案");
   await click("运行代码");
@@ -221,9 +309,60 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.locator(".mic-pad").count(), 0);
+  await click("语音输入");
+  const abortBefore = await page.evaluate(() => window.__dictation.aborts);
+  await page.evaluate(() => {
+    window.__staleRecognition = window.__dictation.last.onresult;
+  });
+  await click("退出练习");
+  assert.equal(
+    await page.evaluate(() => window.__dictation.aborts),
+    abortBefore + 1,
+  );
+  await launch("N74");
+  await page.evaluate(() =>
+    window.__staleRecognition({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: "must not leak" } }],
+    }),
+  );
+  assert.equal(await page.locator("#question-draft").inputValue(), "");
   await click("退出练习");
   await launch("E01");
   await page.locator(".mic-pad").waitFor();
+  const noSpeech = await browser.newPage({
+    viewport: { width: 320, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await noSpeech.addInitScript(() => {
+    Object.defineProperty(window, "SpeechRecognition", {
+      value: undefined,
+      configurable: true,
+    });
+    Object.defineProperty(window, "webkitSpeechRecognition", {
+      value: undefined,
+      configurable: true,
+    });
+  });
+  await noSpeech.goto(base);
+  await noSpeech.getByRole("button", { name: "全部题库", exact: true }).click();
+  await noSpeech.getByLabel("搜索题目").fill("N74");
+  await noSpeech.locator(".item button").first().click();
+  await noSpeech.getByText("可使用系统键盘听写。").waitFor();
+  assert.equal(
+    await noSpeech.getByRole("button", { name: "语音输入" }).count(),
+    0,
+  );
+  await noSpeech.locator("#question-draft").fill("typing still works");
+  assert.equal(
+    await noSpeech.locator("#question-draft").inputValue(),
+    "typing still works",
+  );
+  await noSpeech.close();
+  console.log(
+    "Dictation: interim/final, duplicate protection, language persistence, error/unsupported fallback, cleanup and no Bytey transcribe requests OK",
+  );
   console.log(
     "Mobile choice, full screen code, static preview, written answer, JS logs, coding and voice renderers OK",
   );

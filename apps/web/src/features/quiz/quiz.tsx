@@ -215,11 +215,13 @@ export default function Quiz({
         </Region>
       ) : (
         <WrittenAnswer
+          key={id}
           type={type}
           mode={mode}
           draft={draft}
           setDraft={setDraft}
           checked={seen}
+          onBusy={setSpeaking}
         />
       )}
       {seen && !repeat && (
