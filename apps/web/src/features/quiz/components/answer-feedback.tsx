@@ -1,0 +1,127 @@
+import { lazy } from "react";
+import { BookOpen, CheckCircle2, CircleX, Volume2 } from "lucide-react";
+import type { Entry } from "../../../../../../packages/contracts/contracts";
+import { language } from "../../../../../../packages/contracts/question";
+import { play, sources } from "../../../lib/course";
+import { Region } from "../../../components/region";
+import { CodeBlock } from "./code-block";
+const Verification = lazy(() => import("./verification"));
+export function AnswerFeedback({
+  q,
+  oral,
+  choice,
+  correct,
+  busy,
+}: {
+  q: Entry["q"];
+  oral: boolean;
+  choice: string;
+  correct: boolean;
+  busy: boolean;
+}) {
+  const selected = !!choice && !oral;
+  return (
+    <>
+      <div
+        className={"verdict " + (selected && !correct ? "bad" : "")}
+        role="status"
+      >
+        {!selected ? <BookOpen /> : correct ? <CheckCircle2 /> : <CircleX />}
+        {selected
+          ? correct
+            ? "答对了！ +10 XP"
+            : "正确答案为 " + q.options![0]
+          : "参考答案 · 自评"}
+      </div>
+      <section className="feedback-section">
+        <h2>核心结论</h2>
+        <p>{q.feedback?.summary ?? q.answer}</p>
+        {q.feedback?.summary && q.feedback.summary !== q.answer && (
+          <p>{q.answer}</p>
+        )}
+        {!!q.feedback?.steps?.length && (
+          <>
+            <h3>推导过程</h3>
+            <ol className="feedback-steps">
+              {q.feedback.steps.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
+          </>
+        )}
+        {!!q.feedback?.distractors?.length && (
+          <div className="distractors">
+            <h3>为什么其他选项不对</h3>
+            {q.feedback.distractors.map((x) => (
+              <div
+                key={x.option}
+                className={x.option === choice ? "my-choice" : ""}
+              >
+                <b>{x.option}</b>
+                <p>{x.reason}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      {q.verification && q.code && (
+        <Region fallback={<div className="verification">准备验证组件…</div>}>
+          <Verification code={q.code} kind={q.verification} />
+        </Region>
+      )}
+      <section className="spoken">
+        <button className="link" disabled={busy} onClick={() => play(q.say)}>
+          <Volume2 size={19} /> 英文参考回答
+        </button>
+        <p lang="en">{q.say}</p>
+      </section>
+      {q.trap && (
+        <section className="feedback-section">
+          <h3>常见陷阱</h3>
+          <p>{q.trap}</p>
+        </section>
+      )}
+      {q.follow && (
+        <section className="feedback-section">
+          <h3>面试追问</h3>
+          <p>{q.follow}</p>
+        </section>
+      )}
+      {q.extra && (
+        <details>
+          <summary>变体与补充</summary>
+          <p>{q.extra}</p>
+        </details>
+      )}
+      {q.solutions.map((s, i) => (
+        <details key={i}>
+          <summary>参考代码 {i + 1}</summary>
+          <CodeBlock
+            code={s}
+            lang={language(s)}
+            label={"参考代码 " + (i + 1)}
+          />
+        </details>
+      ))}
+      <details>
+        <summary>
+          {sources[q.kind]}
+          {selected ? " · 选项为自编" : ""}
+        </summary>
+        {q.refs.length
+          ? q.refs.map((r, i) => (
+              <a
+                className="link"
+                href={r}
+                target="_blank"
+                rel="noreferrer"
+                key={r}
+              >
+                {i + 1}. {new URL(r).hostname}
+              </a>
+            ))
+          : "自主整理的练习"}
+      </details>
+    </>
+  );
+}

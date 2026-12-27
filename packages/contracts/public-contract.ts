@@ -26,7 +26,16 @@ export const publicContract = {
           revision,
           items: z.array(
             cardSchema
-              .pick({ id: true, title: true, en: true, zh: true, p: true })
+              .pick({
+                id: true,
+                title: true,
+                en: true,
+                zh: true,
+                p: true,
+                questionType: true,
+                topics: true,
+                difficulty: true,
+              })
               .extend({ single: z.boolean() }),
           ),
         }),

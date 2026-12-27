@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cardSchema, type Entry } from "./schemas";
+import { questionIssues } from "./question";
 const key = cardSchema.shape.id;
 const nonempty = z.string().trim().min(1);
 export const courseSchema = z.strictObject({
@@ -27,11 +28,15 @@ export const patchSchema = z.strictObject({
       id: key,
       version: z.int().nonnegative(),
       impact: z.enum(["minor", "major"]),
-      set: cardSchema
-        .omit({ id: true })
-        .partial()
-        .strict()
-        .extend({ options: cardSchema.shape.options.nullable() }),
+      set: cardSchema.omit({ id: true }).partial().strict().extend({
+        options: cardSchema.shape.options.nullable(),
+        verification: cardSchema.shape.verification.nullable(),
+        feedback: cardSchema.shape.feedback.nullable(),
+        questionType: cardSchema.shape.questionType.nullable(),
+        codeLanguage: cardSchema.shape.codeLanguage.nullable(),
+        difficulty: cardSchema.shape.difficulty.nullable(),
+        topics: cardSchema.shape.topics.nullable(),
+      }),
     }),
   ),
   course: courseSchema.optional(),
@@ -55,6 +60,9 @@ export function references(q: Entry["q"]) {
     q.follow,
     q.extra,
     ...q.solutions,
+    q.feedback?.summary,
+    ...(q.feedback?.steps ?? []),
+    ...(q.feedback?.distractors?.map((x) => x.reason) ?? []),
   ].join(" ");
   return [...new Set(text.match(/\b[NQETX]\d{2,}(?:-V\d+)?\b/g) || [])].filter(
     (x) => x !== q.id,
@@ -89,8 +97,20 @@ export function plan(before: Library, raw: unknown) {
     const old = entries.get(c.id);
     if ((old?.version ?? 0) !== c.version) throw Error("stale version " + c.id);
     const merged = { ...old?.q, ...c.set, id: c.id };
-    if (merged.options === null) delete merged.options;
+    for (const key of [
+      "options",
+      "verification",
+      "feedback",
+      "questionType",
+      "codeLanguage",
+      "difficulty",
+      "topics",
+    ] as const)
+      if (merged[key] === null) delete merged[key];
     const q = cardSchema.strict().parse(merged);
+    const issues = questionIssues(q);
+    if (issues.length)
+      throw Error("Question shape " + q.id + ": " + issues.join("; "));
     if (["A", "B"].includes(q.kind) && !q.refs.length)
       throw Error("Source required " + q.id);
     const fields = Object.keys({ ...old?.q, ...q }).filter(
@@ -101,6 +121,7 @@ export function plan(before: Library, raw: unknown) {
       !old ||
       c.impact === "major" ||
       fields.includes("code") ||
+      Boolean(old.q.options?.length) !== Boolean(q.options?.length) ||
       old.q.options?.[0] !== q.options?.[0];
     const epoch = reset ? revision : old!.epoch!;
     entries.set(c.id, { q, version: revision, slot: slots.get(q.id)!, epoch });

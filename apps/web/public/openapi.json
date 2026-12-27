@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Bytey staging question bank",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Use staging only. Read /bank-guide.md before modifying a release."
   },
   "servers": [
@@ -134,6 +134,141 @@
                         "B",
                         "C",
                         "D"
+                      ]
+                    },
+                    "questionType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "choice",
+                            "code-reading",
+                            "technical-qa",
+                            "speaking",
+                            "coding",
+                            "debug",
+                            "system-design"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "codeLanguage": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "html",
+                            "css",
+                            "javascript",
+                            "typescript",
+                            "jsx",
+                            "tsx",
+                            "json",
+                            "text"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "difficulty": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "easy",
+                            "medium",
+                            "hard"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "topics": {
+                      "anyOf": [
+                        {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "verification": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "html",
+                            "javascript"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "feedback": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "summary": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            "steps": {
+                              "maxItems": 12,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              }
+                            },
+                            "distractors": {
+                              "maxItems": 4,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "option": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  },
+                                  "reason": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  }
+                                },
+                                "required": [
+                                  "option",
+                                  "reason"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "options": {
@@ -327,6 +462,99 @@
               "C",
               "D"
             ]
+          },
+          "questionType": {
+            "type": "string",
+            "enum": [
+              "choice",
+              "code-reading",
+              "technical-qa",
+              "speaking",
+              "coding",
+              "debug",
+              "system-design"
+            ]
+          },
+          "codeLanguage": {
+            "type": "string",
+            "enum": [
+              "html",
+              "css",
+              "javascript",
+              "typescript",
+              "jsx",
+              "tsx",
+              "json",
+              "text"
+            ]
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ]
+          },
+          "topics": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "html",
+              "javascript"
+            ]
+          },
+          "feedback": {
+            "type": "object",
+            "properties": {
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "steps": {
+                "maxItems": 12,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                }
+              },
+              "distractors": {
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "option": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  },
+                  "required": [
+                    "option",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
           },
           "options": {
             "minItems": 2,

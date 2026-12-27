@@ -7,7 +7,7 @@ export type StudyManifest = Course & {
 };
 export type StudyQuestionSummary = Pick<
   Entry["q"],
-  "id" | "title" | "en" | "zh" | "p"
+  "id" | "title" | "en" | "zh" | "p" | "questionType" | "topics" | "difficulty"
 > & {
   single: boolean;
 };

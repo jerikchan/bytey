@@ -19,6 +19,7 @@ export type Action =
       choice: number;
       ok: boolean;
       oral: boolean;
+      method?: "choice" | "self" | "voice";
       ms: number;
     }
   | { kind: "save"; id: string; on: boolean }

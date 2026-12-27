@@ -1,4 +1,4 @@
-# Bytey 小字节 · v3
+# Bytey 小字节 · v3.1（验收）
 
 [正式学习端](https://bytey.jerikchan.workers.dev/) · [验收学习端](https://bytey-staging.jerikchan.workers.dev/) · [验收题库后台](https://bytey-staging.jerikchan.workers.dev/admin/) · [AI 操作指南](apps/web/public/bank-guide.md) · [OpenAPI](apps/web/public/openapi.json) · [Agent 工作流程](.agents/skills/bytey-bank/SKILL.md)
 
@@ -15,9 +15,18 @@ pnpm build
 pnpm test
 pnpm run test:ui
 pnpm run test:voice
+pnpm run test:ux
 ```
 
 构建会生成 API 规范、Worker 模块和 out 静态目录。Linux 默认使用打包的无头 Chromium，其他系统可指定 CHROME_BIN。语音回归使用模拟模型，避免测试消耗真实 AI 配额。执行 `pnpm dev` 会在本机启动带 178 道初始题的临时验收站点，仅使用本地数据库。先运行一次 build，源文件变化后重新构建、启动。开发服务器重启会清空本地练习数据。
+
+## v3.1 题目 UX（仅验收环境）
+
+- 七种题型独立标注：选择、代码阅读、技术问答、英语口语、编程、Debug、场景设计。首批 178 道按既有内容与考点预分类，自动标签并不代表已逐题审校；难度留空，示例解析另有结构化结论、推导和干扰项解释。
+- 选择由服务端判定；无选项的技术问答、代码阅读、编程、Debug、系统设计先书面作答再对照参考答案自评；仅口语计入口语次数。编程/Debug 不提供自动判题。
+- 代码块支持行号、轻量语法高亮、复制、换行及全屏。标记为可验证的题目可在提交后查看静态 HTML/CSS 隔离渲染或运行独立 JS，限制网络、DOM、时间与输出；不是通用 IDE 或面向恶意任意代码的完整沙箱。
+- 修改入口仍统一使用原有题库 API 和后台；可选字段、验证约束和示例见操作指南。初始分类通过 `packages/database/ux-draft.ts` 生成可审查的发布补丁，不变更历史快照，不需要 D1 schema 迁移。
+- 验收新增测试覆盖移动端作答、静态渲染、JS 输出、超时、网络隔离和结构校验。生产继续使用 v3，验收通过后才另行安排生产发布。
 
 ## 项目组织
 
@@ -45,7 +54,7 @@ pnpm run test:voice
 | oRPC procedure（兼容 REST 路径）                                  | 用途                                                                    | 缓存                  |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------- |
 | study.manifest（GET /api/study/manifest）                         | 最新发布版本、课程结构、题号与掌握度 epoch                              | ETag 重新验证         |
-| study.index（GET /api/study/index?release=1）                     | 仅题号、标题、英文/中文题干、优先级、是否单选；进入题库/复习/口语时加载 | 版本化、24h immutable |
+| study.index（GET /api/study/index?release=1）                     | 题号、标题、英文/中文题干、优先级、是否单选及可选题型/标签/难度；进入题库/复习/口语时加载 | 版本化、24h immutable |
 | study.questions（GET /api/study/questions?release=1&ids=N01,N02） | 指定发布版本内完整题目，最多 40 个不同题号；超限 400，未知版本/题目 404 | 版本化、24h immutable |
 | study.catalog（GET /api/catalog）                                 | 轻量发布版本检查，练习期间不切换版本                                    | ETag 重新验证         |
 
@@ -57,7 +66,7 @@ pnpm run test:voice
 2. 首次开通后台请使用验收 D1 控制台的 `SELECT code FROM owner_setup WHERE id=1`。只在自己的后台输入，首次成功后即作废。普通学习账号不能签发令牌。
 3. 按操作指南签发最小范围的短期令牌。用同一份快照的 revision 和各题 version 批量预览。检查 diff、reset、affected，再提交。冲突返回 409，必须重新预览。回滚会创建新发布记录。
 4. 改题时保留正在进行的练习。新练习采用新版本。代码、正确选项或标记为 major 的变更会使掌握度失效。仅修正文案或解析保留掌握度。原版作答仍按历史版本判定。
-5. 单选由服务端核对。口述由学习者自评，XP 仅表示练习进度。录音由用户主动提交后才会调用 Workers AI。登录、授权、录音评测和云端记录均需联网。
+5. 单选由服务端核对。书面与口述由学习者自评，XP 仅表示练习进度。录音由用户主动提交后才会调用 Workers AI。登录、授权、录音评测和云端记录均需联网。
 
 ## 部署边界
 

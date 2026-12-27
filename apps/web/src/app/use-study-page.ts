@@ -74,6 +74,7 @@ export function useStudyPage() {
     choice: number,
     ms: number,
     version: number,
+    method?: "choice" | "self" | "voice",
   ) {
     day(date());
     record({
@@ -84,6 +85,7 @@ export function useStudyPage() {
       choice,
       ms,
       version,
+      method,
     });
   }
   function save(id: string) {

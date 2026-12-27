@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import {questionIssues} from "../../../../../packages/contracts/question";
 import { useMutation } from "@tanstack/react-query";
 import { api, queryClient, rpc } from "../../../../../packages/query/client";
 import {
@@ -98,6 +99,8 @@ export function useWorkspace() {
           " · " +
           checked.error.issues[0].message,
       );
+    const issues=questionIssues(checked.data);
+    if(issues.length)return note(issues.join("；"));
     if (!item.version && !/^X[A-Z0-9-]+$/.test(item.q.id))
       return note("新题号需以 X 开头");
     if (!confirm("确认发布到公开题库？请检查隐私、来源与答案。")) return;
@@ -135,7 +138,7 @@ export function useWorkspace() {
     if (!item) return;
     try {
       change({
-        options: undefined,
+        options: undefined,questionType:undefined,codeLanguage:undefined,difficulty:undefined,topics:undefined,verification:undefined,feedback:undefined,
         ...cardSchema.parse(JSON.parse(raw)),
         id: item.q.id,
       });

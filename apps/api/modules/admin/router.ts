@@ -37,7 +37,16 @@ export const adminRouter = {
             id,
             version,
             impact: reset ? "major" : "minor",
-            set: { ...set, options: q.options ?? null },
+            set: {
+              ...set,
+              options: q.options ?? null,
+              verification: q.verification ?? null,
+              questionType: q.questionType ?? null,
+              codeLanguage: q.codeLanguage ?? null,
+              difficulty: q.difficulty ?? null,
+              topics: q.topics ?? null,
+              feedback: q.feedback ?? null,
+            },
           },
         ],
       });

@@ -1,5 +1,13 @@
 import { Upload, Save } from "lucide-react";
 import type { WorkspaceModel } from "./use-workspace";
+import {
+  questionTypeSchema,
+  questionTypeLabels,
+  codeLanguageSchema,
+  difficultySchema,
+  type QuestionType,
+  type CodeLanguage,
+} from "../../../../../packages/contracts/question";
 const fields = {
   en: "英文题目",
   zh: "中文题意",
@@ -108,6 +116,90 @@ export function QuestionEditor({
         />
         考点或答案改变，要求重练（代码或正确选项改变时自动重练）
       </label>
+      <div className="grid">
+        <label>
+          题型
+          <select
+            value={q.questionType ?? ""}
+            onChange={(e) =>
+              change({
+                questionType: (e.target.value || undefined) as
+                  QuestionType | undefined,
+              })
+            }
+          >
+            <option value="">旧版自动识别</option>
+            {questionTypeSchema.options.map((t) => (
+              <option key={t} value={t}>
+                {questionTypeLabels[t]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          代码语言
+          <select
+            value={q.codeLanguage ?? ""}
+            onChange={(e) =>
+              change({
+                codeLanguage: (e.target.value || undefined) as
+                  CodeLanguage | undefined,
+              })
+            }
+          >
+            <option value="">自动识别</option>
+            {codeLanguageSchema.options.map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          难度
+          <select
+            value={q.difficulty ?? ""}
+            onChange={(e) =>
+              change({
+                difficulty: (e.target.value || undefined) as
+                  "easy" | "medium" | "hard" | undefined,
+              })
+            }
+          >
+            <option value="">未审核</option>
+            {difficultySchema.options.map((d) => (
+              <option key={d} value={d}>
+                {{ easy: "简单", medium: "中等", hard: "困难" }[d]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          验证方式
+          <select
+            value={q.verification ?? ""}
+            onChange={(e) =>
+              change({
+                verification: (e.target.value || undefined) as
+                  "html" | "javascript" | undefined,
+              })
+            }
+          >
+            <option value="">不执行</option>
+            <option value="html">静态 HTML/CSS</option>
+            <option value="javascript">独立 JS（无 DOM/网络）</option>
+          </select>
+        </label>
+      </div>
+      <label>
+        知识点（每行一个）
+        <textarea
+          value={q.topics?.join("\n") ?? ""}
+          onChange={(e) =>
+            change({
+              topics: e.target.value ? e.target.value.split("\n") : undefined,
+            })
+          }
+        />
+      </label>
       {Object.entries(fields).map(([k, label]) => (
         <label key={k}>
           {label}
@@ -119,7 +211,7 @@ export function QuestionEditor({
         </label>
       ))}
       <label>
-        单选项 · 每行一项，第一项为正确答案，留空用口述自评
+        单选项 · 每行一项，第一项为正确答案，无选项时按题型自评
         <textarea
           rows={4}
           value={q.options?.join("\n") || ""}
@@ -130,6 +222,68 @@ export function QuestionEditor({
           }
         />
       </label>
+      <details>
+        <summary>结构化解析（可选）</summary>
+        <label>
+          核心结论
+          <textarea
+            value={q.feedback?.summary ?? ""}
+            onChange={(e) =>
+              change({
+                feedback: {
+                  ...q.feedback,
+                  summary: e.target.value || undefined,
+                },
+              })
+            }
+          />
+        </label>
+        <label>
+          推导步骤 · 每行一步
+          <textarea
+            value={q.feedback?.steps?.join("\n") ?? ""}
+            onChange={(e) =>
+              change({
+                feedback: {
+                  ...q.feedback,
+                  steps: e.target.value
+                    ? e.target.value.split("\n")
+                    : undefined,
+                },
+              })
+            }
+          />
+        </label>
+        {q.options?.slice(1).map((option) => (
+          <label key={option}>
+            错误选项：{option}
+            <textarea
+              value={
+                q.feedback?.distractors?.find((x) => x.option === option)
+                  ?.reason ?? ""
+              }
+              onChange={(e) =>
+                change({
+                  feedback: {
+                    ...q.feedback,
+                    distractors: [
+                      ...(q.feedback?.distractors ?? []).filter(
+                        (x) => x.option !== option,
+                      ),
+                      ...(e.target.value
+                        ? [{ option, reason: e.target.value }]
+                        : []),
+                    ],
+                  },
+                })
+              }
+            />
+          </label>
+        ))}
+        <button onClick={() => change({ feedback: undefined })}>
+          清除结构化解析
+        </button>
+      </details>
       <label>
         参考链接 · 每行一个 HTTPS 地址
         <textarea

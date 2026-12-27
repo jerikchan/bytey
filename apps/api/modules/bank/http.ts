@@ -33,7 +33,7 @@ bank.onError((e, c) => {
   if (/stale|UNIQUE constraint failed: releases/.test(e.message))
     return c.json({ error: "revision_conflict" }, 409);
   if (
-    /^(Broken reference|Duplicate|Missing question|No changes|Unassigned|Empty change|Source required)/.test(
+    /^(Broken reference|Duplicate|Missing question|No changes|Unassigned|Empty change|Source required|Question shape)/.test(
       e.message,
     )
   )

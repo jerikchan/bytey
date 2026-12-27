@@ -1,24 +1,23 @@
-import { lazy, useState, useRef, useEffect } from "react";
+import { lazy } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  Bookmark,
-  BookOpen,
-  CheckCircle2,
-  CircleX,
-  Volume2,
-  X,
-} from "lucide-react";
-import { play, shuffled, sources, type Game } from "../../lib/course";
+import { ArrowRight, Bookmark, Volume2, X } from "lucide-react";
+import { play, type Game } from "../../lib/course";
 import { questionOptions } from "../../../../../packages/query/client";
+import {
+  language,
+  questionTypeLabels,
+} from "../../../../../packages/contracts/question";
 import type { Mode } from "../../../../../packages/contracts/speaking";
 import { Region } from "../../components/region";
 import { Block } from "../../components/home-skeleton";
+import { bar } from "../../components/progress-bar";
+import { useQuiz, type Mark } from "./use-quiz";
+import { CodeBlock } from "./components/code-block";
+import { ChoiceAnswer, WrittenAnswer } from "./components/question-answer";
+import { AnswerFeedback } from "./components/answer-feedback";
 const Speaking = lazy(() =>
   import("../speaking/speaking").then((m) => ({ default: m.Speaking })),
 );
-const panda = "/panda.webp";
-import { bar } from "../../components/progress-bar";
 export default function Quiz({
   member,
   initial,
@@ -32,91 +31,53 @@ export default function Quiz({
   initial: Mode;
   game: Game;
   exit: () => void;
-  mark: (
-    i: string,
-    ok: boolean,
-    oral: boolean,
-    choice: number,
-    ms: number,
-    version: number,
-  ) => void;
-  save: (i: string) => void;
+  mark: Mark;
+  save: (id: string) => void;
   saved: string[];
 }) {
   const { data: entries } = useSuspenseQuery(
     questionOptions(game.revision, game.loadIds),
   );
-  const cards = Object.fromEntries(
-    Object.entries(entries).map(([id, entry]) => [id, entry.q]),
-  );
-  const [speaking, setSpeaking] = useState(false);
-  const [at, setAt] = useState(0),
-    [choice, choose] = useState(""),
-    [seen, reveal] = useState(false),
-    [cn, setCn] = useState(false),
-    [errors, miss] = useState<string[]>([]),
-    [round, setRound] = useState(game.ids);
-  const [opts, setOpts] = useState(() =>
-    shuffled(cards[game.ids[0]].options || []),
-  );
-  const began = useRef(Date.now());
-  const elapsed = () =>
-    Math.max(0, Math.min(86400000, Date.now() - began.current));
-  const fb = useRef<HTMLDivElement>(null);
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
-  const id = round[at],
-    q = cards[id],
-    oral = game.oral || !q?.options;
-  function next(ok: boolean) {
-    window.speechSynthesis?.cancel();
-    if (oral) mark(id, ok, true, -1, elapsed(), entries[id].version);
-    began.current = Date.now();
-    if (!ok) miss((prev) => [...prev, id]);
-    setAt(at + 1);
-    reveal(false);
-    setCn(false);
-    choose("");
-    setOpts(shuffled(cards[round[at + 1]]?.options || []));
-    window.scrollTo(0, 0);
-  }
-  function show() {
-    if (!oral)
-      mark(
-        id,
-        correct,
-        false,
-        q.options!.indexOf(choice),
-        elapsed(),
-        entries[id].version,
-      );
-    reveal(true);
-    setTimeout(
-      () => fb.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      40,
-    );
-  }
-  const correct = q?.options?.[0] === choice;
+  const vm = useQuiz(game, entries, mark);
+  const {
+    at,
+    round,
+    id,
+    q,
+    entry,
+    type,
+    oral,
+    objective,
+    seen,
+    choice,
+    choose,
+    opts,
+    correct,
+    cn,
+    setCn,
+    draft,
+    setDraft,
+    speaking,
+    setSpeaking,
+    fb,
+    show,
+    next,
+    errors,
+    retry,
+  } = vm;
   if (!q)
     return (
       <div className="finish">
-        <img src={panda} alt="" />
-        <h1>{errors.length ? "本轮练习完成" : "全部掌握！"}</h1>
+        <img src="/panda.webp" alt="" />
+        <h1>{errors.length ? "本轮练习完成" : "本轮练习全部通过"}</h1>
         <p>
-          {game.name} · 掌握 {round.length - errors.length} / {round.length} 题
+          {game.name} · 本轮通过 {round.length - errors.length} / {round.length}{" "}
+          题
         </p>
         <p className="motto">A little smarter, byte by byte.</p>
         <p className="accent">+{(round.length - errors.length) * 10} XP</p>
         {errors.length > 0 && (
-          <button
-            className="cta"
-            onClick={() => {
-              began.current = Date.now();
-              setRound(errors);
-              miss([]);
-              setAt(0);
-              setOpts(shuffled(cards[errors[0]].options || []));
-            }}
-          >
+          <button className="cta" onClick={retry}>
             再练 {errors.length} 道错题
           </button>
         )}
@@ -126,9 +87,20 @@ export default function Quiz({
       </div>
     );
   return (
-    <main className="quiz">
+    <main className="quiz quiz-v31">
       <header className="row gap-5">
-        <button aria-label="退出练习" onClick={exit}>
+        <button
+          aria-label="退出练习"
+          onClick={() => {
+            if (
+              !seen &&
+              draft.trim() &&
+              !confirm("尚有未提交的作答，退出本次练习？")
+            )
+              return;
+            exit();
+          }}
+        >
           <X />
         </button>
         {bar(at, round.length)}
@@ -143,52 +115,59 @@ export default function Quiz({
           <Bookmark fill={saved.includes(id) ? "#ffd044" : "none"} />
         </button>
       </header>
-      <div className="kicker">
-        {game.name}　·　{id}　·　{oral ? "英语口语" : "单选题"}
-      </div>
-      <h1>{id.startsWith("E") ? q.title : q.en}</h1>
-      <div className="flex flex-wrap gap-5 my-4">
-        {!id.startsWith("E") && (
-          <>
-            <button
-              className="link"
-              disabled={speaking}
-              onClick={() => play(q.en)}
-            >
-              <Volume2 size={18} /> 朗读题目
-            </button>
-            <button className="link" onClick={() => setCn(!cn)}>
-              {cn ? "隐藏中文" : "查看中文"}
-            </button>
-          </>
+      <div className="question-meta">
+        <span>
+          {game.name} · {id}
+        </span>
+        <span className="type-chip">
+          {questionTypeLabels[oral ? "speaking" : type]}
+        </span>
+        {q.difficulty && (
+          <span className="type-chip">
+            {{ easy: "简单", medium: "中等", hard: "困难" }[q.difficulty]}
+          </span>
         )}
       </div>
-      {(cn || id.startsWith("E")) && <p className="mb-4">{q.zh}</p>}
-      {q.code && <pre>{q.code}</pre>}
-      {!oral ? (
-        <div className="grid gap-3 my-5">
-          {opts.map((o, j) => (
-            <button
-              disabled={seen}
-              key={o}
-              className={
-                "option " +
-                (seen && o === q.options![0]
-                  ? "yes"
-                  : o === choice
-                    ? seen
-                      ? "no"
-                      : "picked"
-                    : "")
-              }
-              onClick={() => choose(o)}
-            >
-              <b>{"ABCD"[j]}</b>
-              {o}
-            </button>
-          ))}
+      <h1 lang={id.startsWith("E") ? "zh" : "en"}>
+        {id.startsWith("E") ? q.title : q.en}
+      </h1>
+      {!id.startsWith("E") && (
+        <div className="prompt-tools">
+          <button
+            className="link"
+            disabled={speaking}
+            onClick={() => play(q.en)}
+          >
+            <Volume2 size={18} /> 朗读题目
+          </button>
+          <button
+            className="link"
+            aria-expanded={cn}
+            onClick={() => setCn(!cn)}
+          >
+            {cn ? "隐藏中文" : "查看中文"}
+          </button>
         </div>
-      ) : (
+      )}
+      {(cn || id.startsWith("E")) && (
+        <p className="question-translation">{q.zh}</p>
+      )}
+      {q.code && (
+        <CodeBlock
+          key={id}
+          code={q.code}
+          lang={q.codeLanguage ?? language(q.code)}
+        />
+      )}
+      {objective ? (
+        <ChoiceAnswer
+          options={opts}
+          choice={choice}
+          checked={seen}
+          correct={q.options![0]}
+          choose={choose}
+        />
+      ) : oral ? (
         <Region
           fallback={
             <div className="voice-panel sk-stack" aria-busy="true">
@@ -203,113 +182,65 @@ export default function Quiz({
             member={member}
             qid={id}
             q={q}
-            version={entries[id].version}
+            version={entry.version}
             listen={play}
             onBusy={setSpeaking}
           />
         </Region>
-      )}
-      {!seen ? (
-        <button
-          className="cta w-full"
-          disabled={speaking || (!oral && !choice)}
-          onClick={show}
-        >
-          {oral ? "查看参考答案" : "检查答案"}
-        </button>
       ) : (
+        <WrittenAnswer
+          type={type}
+          draft={draft}
+          setDraft={setDraft}
+          checked={seen}
+        />
+      )}
+      {seen && (
         <div className="fb" ref={fb}>
-          <div
-            className={"verdict " + (!oral && !correct ? "bad" : "")}
-            role="status"
-          >
-            {oral ? <BookOpen /> : correct ? <CheckCircle2 /> : <CircleX />}
-            {oral
-              ? "参考答案"
-              : correct
-                ? "答对了！ +10 XP"
-                : "正确答案为 " + q.options![0]}
-          </div>
-          <p>{q.answer}</p>
-          <div className="spoken">
-            <button
-              className="link"
-              disabled={speaking}
-              onClick={() => play(q.say)}
-            >
-              <Volume2 size={19} /> 英文参考回答
-            </button>
-            <p>{q.say}</p>
-          </div>
-          {q.trap && (
-            <p>
-              <b>常见陷阱　</b>
-              {q.trap}
-            </p>
-          )}
-          {q.follow && (
-            <p>
-              <b>追问　</b>
-              {q.follow}
-            </p>
-          )}
-          {q.extra && (
-            <details>
-              <summary>变体与补充</summary>
-              <p>{q.extra}</p>
-            </details>
-          )}
-          {q.solutions.map((s, i) => (
-            <details key={i}>
-              <summary>参考代码 {i + 1}</summary>
-              <pre>{s}</pre>
-            </details>
-          ))}
-          <details>
-            <summary>
-              {sources[q.kind]}
-              {!oral ? " · 选项为自编" : ""}
-            </summary>
-            {q.refs.length
-              ? q.refs.map((r, i) => (
-                  <a
-                    className="link"
-                    href={r}
-                    target="_blank"
-                    rel="noreferrer"
-                    key={r}
-                  >
-                    {i + 1}. {new URL(r).hostname}
-                  </a>
-                ))
-              : "自主整理的口语练习"}
-          </details>
-          <div className="actions">
-            {oral ? (
-              <>
-                <button
-                  className="cta secondary"
-                  disabled={speaking}
-                  onClick={() => next(false)}
-                >
-                  需要复习
-                </button>
-                <button
-                  className="cta"
-                  disabled={speaking}
-                  onClick={() => next(true)}
-                >
-                  已掌握 +10 XP
-                </button>
-              </>
-            ) : (
-              <button className="cta" onClick={() => next(correct)}>
-                继续 <ArrowRight size={19} />
-              </button>
-            )}
-          </div>
+          <AnswerFeedback
+            key={id}
+            q={q}
+            oral={oral}
+            choice={choice}
+            correct={correct}
+            busy={speaking}
+          />
         </div>
       )}
+      <footer className="quiz-actions">
+        <div className="quiz-action-inner">
+          {!seen ? (
+            <button
+              className="cta w-full"
+              disabled={speaking || (objective && !choice)}
+              onClick={show}
+            >
+              {objective ? "检查答案" : "查看参考答案"}
+            </button>
+          ) : objective ? (
+            <button className="cta w-full" onClick={() => next(correct)}>
+              继续 <ArrowRight size={19} />
+            </button>
+          ) : (
+            <>
+              <button
+                className="cta secondary"
+                disabled={speaking}
+                onClick={() => next(false)}
+              >
+                需要复习
+              </button>
+              <button
+                className="cta"
+                disabled={speaking}
+                onClick={() => next(true)}
+              >
+                已掌握 +10 XP
+              </button>
+            </>
+          )}
+        </div>
+      </footer>
     </main>
   );
 }

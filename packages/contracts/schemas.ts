@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  questionTypeSchema,
+  codeLanguageSchema,
+  difficultySchema,
+  verificationSchema,
+  feedbackSchema,
+} from "./question";
 export const idSchema = z.string().regex(/^[A-Z][A-Z0-9-]{1,23}$/);
 const day = z.string().regex(/^20\d\d-([1-9]|1[012])-([1-9]|[12]\d|3[01])$/);
 const count = z.int().min(0).max(1000000);
@@ -14,6 +21,7 @@ export const changeSchema = z.discriminatedUnion("kind", [
     choice: z.int().min(-1).max(3),
     ok: z.boolean(),
     oral: z.boolean(),
+    method: z.enum(["choice", "self", "voice"]).optional(),
     ms: z.int().min(0).max(86400000),
   }),
   z.object({ ...base, kind: z.literal("save"), id: idSchema, on: z.boolean() }),
@@ -38,6 +46,12 @@ export const cardSchema = z.object({
   solutions: z.array(z.string().max(16000)).max(6),
   p: z.enum(["P0", "P1", "P2", "P3"]),
   kind: z.enum(["A", "B", "C", "D"]),
+  questionType: questionTypeSchema.optional(),
+  codeLanguage: codeLanguageSchema.optional(),
+  difficulty: difficultySchema.optional(),
+  topics: z.array(required.max(80)).max(8).optional(),
+  verification: verificationSchema.optional(),
+  feedback: feedbackSchema.optional(),
   options: z
     .array(required.max(500))
     .min(2)

@@ -87,8 +87,13 @@ export const progressRouter = {
         );
         if (!row) return bad();
         epoch = row.epoch;
-        if (e.oral) e.choice = -1;
-        else {
+        const method = e.method ?? (e.oral ? "voice" : "choice");
+        if (method === "voice") {
+          if (!e.oral || e.choice !== -1) return bad();
+        } else if (method === "self") {
+          if (e.oral || e.choice !== -1 || row.opts) return bad();
+        } else {
+          if (e.oral) return bad();
           if (
             !row.opts ||
             e.choice < 0 ||

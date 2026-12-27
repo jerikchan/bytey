@@ -8,6 +8,11 @@ import type { Study } from "../../../../../packages/contracts/study";
 import { shuffled } from "../../lib/course";
 import { ListSkeleton } from "../../components/home-skeleton";
 import { VoiceTabs } from "../speaking/voice-tabs";
+import {
+  questionTypeLabels,
+  questionTypeSchema,
+  type QuestionType,
+} from "../../../../../packages/contracts/question";
 const nav = ["学习路径", "全部题库", "错题复习", "英语口语", "学习成就"];
 const panda = "/panda.webp";
 type Props = {
@@ -49,7 +54,23 @@ export default function QuestionList({
   const { units, priority, phrases } = manifest;
   const all = units.flatMap((u) => u.lessons.flatMap((l) => l.ids));
   const [visible, setVisible] = useState(50);
-  useEffect(() => setVisible(50), [page, query, filter]);
+  const [typeFilter, setTypeFilter] = useState<QuestionType | "">(""),
+    [topic, setTopic] = useState(""),
+    [difficulty, setDifficulty] = useState("");
+  const typeOf = (id: string) =>
+    cards[id].questionType ??
+    (cards[id].single
+      ? "choice"
+      : /^E\d/.test(id)
+        ? "speaking"
+        : "technical-qa");
+  const topics = [...new Set(data.items.flatMap((q) => q.topics ?? []))].sort(
+    (a, b) => a.localeCompare(b, "zh"),
+  );
+  useEffect(
+    () => setVisible(50),
+    [page, query, filter, typeFilter, topic, difficulty],
+  );
   if (!ready && (page === 2 || filter === "收藏" || filter === "已掌握"))
     return progressError ? (
       <section className="region-error">
@@ -84,11 +105,34 @@ export default function QuestionList({
           units
             .find((u) => u.name === filter)
             ?.lessons.some((l) => l.ids.includes(i))) &&
-        [i, cards[i].title, cards[i].en, cards[i].zh]
+        [
+          i,
+          cards[i].title,
+          cards[i].en,
+          cards[i].zh,
+          ...(cards[i].topics ?? []),
+        ]
           .join(" ")
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
     );
+  const matchedFilters =
+    page === 1
+      ? matches.filter(
+          (id) =>
+            (!typeFilter || typeOf(id) === typeFilter) &&
+            (!topic || cards[id].topics?.includes(topic)) &&
+            (!difficulty ||
+              (difficulty === "unrated"
+                ? !cards[id].difficulty
+                : cards[id].difficulty === difficulty)),
+        )
+      : matches;
+  const exact = query.trim().toLowerCase();
+  const filtered = [...matchedFilters].sort(
+    (a, b) =>
+      Number(b.toLowerCase() === exact) - Number(a.toLowerCase() === exact),
+  );
   return (
     <>
       <h1>{nav[page]}</h1>
@@ -131,21 +175,58 @@ export default function QuestionList({
           </select>
         </div>
       )}
+      {page === 1 && (
+        <div className="question-type-filter">
+          <select
+            aria-label="题型"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as QuestionType | "")}
+          >
+            <option value="">全部题型</option>
+            {questionTypeSchema.options.map((t) => (
+              <option key={t} value={t}>
+                {questionTypeLabels[t]}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="知识点"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+          >
+            <option value="">全部知识点</option>
+            {topics.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+          <select
+            aria-label="难度"
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value)}
+          >
+            <option value="">全部难度</option>
+            <option value="easy">简单</option>
+            <option value="medium">中等</option>
+            <option value="hard">困难</option>
+            <option value="unrated">未标注</option>
+          </select>
+        </div>
+      )}
       <div className="row my-5">
-        <b>共 {matches.length} 题</b>
-        {matches.length > 0 && (
+        <b>共 {filtered.length} 题</b>
+        {filtered.length > 0 && (
           <button
             className="link"
             disabled={!ready}
             onClick={() =>
-              launch(shuffled(matches).slice(0, 5), nav[page], page === 3)
+              launch(shuffled(filtered).slice(0, 5), nav[page], page === 3)
             }
           >
             <Shuffle size={18} /> 随机练习
           </button>
         )}
       </div>
-      {matches.length === 0 && (
+      {filtered.length === 0 && (
         <div className="empty">
           <img src={panda} alt="" />
           <h2>
@@ -162,7 +243,7 @@ export default function QuestionList({
           </button>
         </div>
       )}
-      {matches.slice(0, visible).map((id) => (
+      {filtered.slice(0, visible).map((id) => (
         <div key={id} className="item">
           <button
             disabled={!ready}
@@ -170,7 +251,7 @@ export default function QuestionList({
           >
             <small>
               {id} · {cards[id].p} ·{" "}
-              {page === 3 || !cards[id].single ? "口述" : "单选"}{" "}
+              {page === 3 ? "英语口语" : questionTypeLabels[typeOf(id)]}{" "}
               {p.done.includes(id) ? " · ✓ 已掌握" : ""}
             </small>
             <b>{cards[id].title}</b>
@@ -183,7 +264,7 @@ export default function QuestionList({
           </button>
         </div>
       ))}
-      {matches.length > visible && (
+      {filtered.length > visible && (
         <button
           className="cta w-full mt-4"
           onClick={() => setVisible((n) => n + 50)}

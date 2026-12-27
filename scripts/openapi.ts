@@ -59,7 +59,7 @@ const api = {
   openapi: "3.1.0",
   info: {
     title: "Bytey staging question bank",
-    version: "1.0.0",
+    version: "1.1.0",
     description:
       "Use staging only. Read /bank-guide.md before modifying a release.",
   },
