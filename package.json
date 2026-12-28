@@ -7,6 +7,7 @@
     "build": "node --import tsx scripts/openapi.ts && turbo run build && node make-sw.mjs && node scripts/check.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx tests/integration.ts",
+    "test:review": "node --import tsx tests/review.mjs",
     "test:voice": "node --import tsx tests/voice.mjs",
     "test:ui": "node --import tsx tests/browser.mjs",
     "test:ux": "node --import tsx tests/ux.mjs",

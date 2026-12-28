@@ -13,7 +13,7 @@ export async function local(
       host: "127.0.0.1",
       modules: true,
       script,
-      compatibilityFlags: ["nodejs_compat"],
+      compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
       compatibilityDate: "2026-06-19",
       d1Databases: ["DB"],
       bindings: {
@@ -37,8 +37,9 @@ export async function local(
         (t) => t.replace(/\n/g, " "),
       );
       for (const stmt of sql
-        .replace(/^CREATE TABLE [^]*?\);/gm, (t) => t.replace(/\n/g, " "))
-        .split("\n")
+        // Migrations can contain multiline INSERT ... SELECT as well as tables.
+        .replace(/^--.*$/gm, "")
+        .split(/(?<=;)[ \t]*\r?\n/)
         .map((s) => s.trim())
         .filter((s) => s && !s.startsWith("--")))
         await db.prepare(stmt).run();

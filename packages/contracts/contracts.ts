@@ -1,6 +1,7 @@
-import { oc } from "@orpc/contract";
+import { oc, eventIterator } from "@orpc/contract";
 import { z } from "zod";
 import {
+  idSchema,
   cardSchema,
   entrySchema,
   identitySchema,
@@ -69,6 +70,16 @@ export const contract = {
         .output(z.object({ revoked: z.boolean() })),
     },
   },
+  reviewAnswer: oc
+    .input(
+      z.strictObject({
+        member: z.uuid(),
+        qid: idSchema,
+        version: z.int().positive(),
+        answer: z.string().trim().min(1).max(8000),
+      }),
+    )
+    .output(eventIterator(z.string().min(1).nullable())),
   speaking: {
     history: oc.input(voiceFilter).output(historySchema),
     delete: oc.input(voiceDelete).output(ok),

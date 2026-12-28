@@ -16,12 +16,21 @@ pnpm test
 pnpm run test:ui
 pnpm run test:snapshot
 pnpm run test:voice
+pnpm run test:review
 pnpm run test:ux
 pnpm run test:editorial
 pnpm run test:speaking-bank
 ```
 
 构建会生成 API 规范、Worker 模块和 out 静态目录。Linux 默认使用打包的无头 Chromium，其他系统可指定 CHROME_BIN。语音回归使用模拟模型，避免测试消耗真实 AI 配额。执行 `pnpm dev` 会在本机启动带 178 道初始题的临时验收站点，仅使用本地数据库。先运行一次 build，源文件变化后重新构建、启动。开发服务器重启会清空本地练习数据。
+
+## AI 复盘 MVP
+
+登录后选一道题（例如 N01），作答并检查答案，点击「复盘我的回答」。支持单选、多选、文本和代码，空白作答、游客及口语模式不显示入口。建议仅供参考，不执行用户代码，不修改判分或 XP。停止生成保留当前片段，切题后丢弃。
+
+- 私有 oRPC `reviewAnswer` 通过 SSE 返回文本，末尾用 null 表示完整结束。客户端中断请求，Worker 将取消信号传给模型并关闭读取。服务端从 D1 读取指定版本题目，向 Workers AI 发送题目、参考答案与本次作答。Bytey 不存储复盘正文或作答草稿。
+- 使用现有 AI 绑定与用量表，按 UTC 日独立限制复盘次数（普通账号 5 次，管理员 30 次）。沿用全站共享的内部预算，每次预留 150 单位。中断、失败和重试也可能消耗额度。无需迁移。
+- 构建后运行 `pnpm run test:review`，使用临时 D1、模拟模型流与移动端 Chromium。普通 `pnpm dev` 未绑定远端模型，真实复盘需使用已绑定 Workers AI 的环境。可选 N01 的 Orange，检查点评是否解释 #msg 的优先级，再测试停止和重试。
 
 ## v3.3 口语专项（仅验收环境）
 
@@ -64,7 +73,7 @@ pnpm run test:speaking-bank
 - `apps/web/src/`：app 启动与页面状态编排、routes 页面/懒加载边界、layouts 导航、features 按业务领域（account、achievements、learning-path、progress、question-bank、quiz、speaking）组织 UI 与逻辑；components 与 lib 为公共组件/工具。
 - `apps/admin/src/`：app 会话与 Query Provider，features/editor 管理题库编辑工作区、侧栏、表单和工作区状态，features/tokens 管理 AI 令牌。
 
-站内全部业务请求通过 oRPC：公开 `study.catalog / snapshot / manifest / index / questions`；私有 `sync / history / account.session / account.claimOwner / admin.overview / admin.library / admin.publish / admin.tokens.list / issue / revoke / speaking.history / transcribe / evaluate / delete`。录音使用 oRPC multipart File（非 base64 JSON），上限为 120 秒 WAV。私有端点使用 `/api/rpc`，公开端点使用 `/api/public-rpc` 的 GET RPCLink；不使用凭证发起公开请求。外部 AI 不必安装 JavaScript SDK，继续使用稳定的 `/api/bank/v1/*` REST + OpenAPI + Bearer Token，原有 REST 路径也保留兼容先前缓存的页面和 PWA。
+站内全部业务请求通过 oRPC：公开 `study.catalog / snapshot / manifest / index / questions`；私有 `sync / reviewAnswer / history / account.session / account.claimOwner / admin.overview / admin.library / admin.publish / admin.tokens.list / issue / revoke / speaking.history / transcribe / evaluate / delete`。录音使用 oRPC multipart File（非 base64 JSON），上限为 120 秒 WAV。私有端点使用 `/api/rpc`，公开端点使用 `/api/public-rpc` 的 GET RPCLink；不使用凭证发起公开请求。外部 AI 不必安装 JavaScript SDK，继续使用稳定的 `/api/bank/v1/*` REST + OpenAPI + Bearer Token，原有 REST 路径也保留兼容先前缓存的页面和 PWA。
 
 ## 学习端读取 API
 

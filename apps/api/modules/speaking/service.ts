@@ -1,3 +1,4 @@
+import { budget, cap, day, reserve, finish } from "../ai-usage";
 import {
   speakingQuestionSchema,
   speakingWeights,
@@ -42,9 +43,6 @@ const fail = (
 };
 const fields =
   "take,qid,version,mode,created,ms,pauses,original,transcript,report";
-const budget = 8000;
-const day = () => new Date().toISOString().slice(0, 10);
-const cap = (u: Identity) => (u.role === "admin" ? 30 : 5);
 type Row = Omit<Attempt, "report"> & { report: string | null };
 const shape = (row: Row): Attempt => ({
   ...row,
@@ -64,52 +62,6 @@ async function question(db: D1Database, qid: string, version: number) {
     .first<string>("payload");
   return payload ? JSON.parse(payload) : null;
 }
-// Reserve before inference, atomically, even when devices race. Deleting history cannot reset usage.
-async function reserve(
-  db: D1Database,
-  user: Identity,
-  take: string,
-  phase: string,
-  units: number,
-) {
-  const d = day();
-  const r = await db
-    .prepare(
-      `INSERT OR IGNORE INTO speaking_usage(member,take,phase,started,day,units,status)
- SELECT ?,?,?,?,?,?,'pending'
- WHERE (SELECT count(*) FROM speaking_usage WHERE day=? AND member=? AND phase=?) < ?
- AND coalesce((SELECT sum(units) FROM speaking_usage WHERE day=?),0)+?<=?`,
-    )
-    .bind(
-      user.id,
-      take,
-      phase,
-      Date.now(),
-      d,
-      units,
-      d,
-      user.id,
-      phase,
-      cap(user),
-      d,
-      units,
-      budget,
-    )
-    .run();
-  return !!r.meta.changes;
-}
-const finish = (
-  db: D1Database,
-  member: string,
-  take: string,
-  phase: string,
-  status = "done",
-) =>
-  db
-    .prepare(
-      "UPDATE speaking_usage SET status=? WHERE member=? AND take=? AND phase=?",
-    )
-    .bind(status, member, take, phase);
 const blocked =
   "本次请求已提交或今日 AI 额度不足，请刷新记录。仍可在本机练习。";
 export async function getHistory(env: Env, user: Identity, input: VoiceFilter) {
