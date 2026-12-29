@@ -232,12 +232,13 @@ export default function Quiz({
             key={id}
             q={q}
             review={
-              !oral && member && reviewText ? (
+              !oral && member ? (
                 <AnswerReview
                   key={member + ":" + id + ":" + entry.version}
                   member={member}
                   qid={id}
                   version={entry.version}
+                  question={q}
                   answer={reviewText}
                 />
               ) : null

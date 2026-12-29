@@ -1,13 +1,13 @@
 import { oc, eventIterator } from "@orpc/contract";
 import { z } from "zod";
 import {
-  idSchema,
   cardSchema,
   entrySchema,
   identitySchema,
   changeSchema,
   studySchema,
 } from "./schemas";
+import { reviewInput } from "./coach";
 import { courseSchema } from "./bank";
 import {
   voiceFilter,
@@ -41,7 +41,9 @@ export const contract = {
     .output(z.array(changeSchema)),
   account: {
     session: oc.output(identitySchema.nullable()),
-    providers: oc.output(z.object({ github: z.boolean(), google: z.boolean() })),
+    providers: oc.output(
+      z.object({ github: z.boolean(), google: z.boolean() }),
+    ),
     claimOwner: oc
       .input(z.object({ code: z.string().regex(/^[0-9a-f]{48}$/) }))
       .output(ok),
@@ -71,14 +73,7 @@ export const contract = {
     },
   },
   reviewAnswer: oc
-    .input(
-      z.strictObject({
-        member: z.uuid(),
-        qid: idSchema,
-        version: z.int().positive(),
-        answer: z.string().trim().min(1).max(8000),
-      }),
-    )
+    .input(reviewInput)
     .output(eventIterator(z.string().min(1).nullable())),
   speaking: {
     history: oc.input(voiceFilter).output(historySchema),

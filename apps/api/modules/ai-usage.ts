@@ -30,7 +30,7 @@ export async function reserve(
       d,
       user.id,
       phase,
-      cap(user),
+      phase === "quiz-chat" && user.role !== "admin" ? 15 : cap(user),
       d,
       units,
       budget,

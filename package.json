@@ -1,6 +1,6 @@
 {
   "name": "bytey",
-  "version": "3.7.1",
+  "version": "3.8.2",
   "description": "Bytey 小字节 — A little smarter, byte by byte.",
   "scripts": {
     "dev": "node --import tsx scripts/dev.mjs",
