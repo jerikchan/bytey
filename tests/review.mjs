@@ -30,7 +30,7 @@ const script = (
               const reply = action==="learn" ? "解释 "+history.length+" "+message+" "+(review?"含复盘":"") :
                 action==="start" ? "Why does that rule win?" :
                 action==="reply" ? "Can you give an example of "+message+"?" :
-                "总结 "+answeredQuestions.length;
+                JSON.stringify({"作答点评":"总结 "+answeredQuestions.length,"改进建议":"Practice","英文参考":"Sample answer"});
               c.enqueue(encode("data: "+JSON.stringify({response:reply})+"\\n\\n"));
               c.enqueue(encode("data: "+JSON.stringify({response:"",usage:{}})+"\\n\\n"));
               await new Promise(r=>setTimeout(r, message==="slow" ? 1500 : 35));
@@ -212,6 +212,8 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await click("结束并点评");
   await dialog.getByText("总结 1").waitFor();
+  await dialog.getByText("作答点评", { exact: true }).waitFor();
+  await dialog.getByText("Sample answer", { exact: true }).waitFor();
   await click("再练一轮");
   await dialog.getByText("开始英文面试").waitFor();
   await click("关闭对话");

@@ -34,6 +34,23 @@ type Room = { turns: Turn[]; draft: string; recap: string };
 const empty = (): Room => ({ turns: [], draft: "", recap: "" });
 const suggestions = ["为什么会这样？", "举一个反例", "换个条件考我"];
 
+// Some models return structured feedback despite the prose instructions.
+function formatRecap(text: string) {
+  const raw = text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
+  if (!raw.startsWith("{")) return text;
+  try {
+    const result = JSON.parse(raw);
+    const sections = ["作答点评", "改进建议", "英文参考"].flatMap((label) =>
+      typeof result?.[label] === "string"
+        ? [`**${label}**\n\n${result[label]}`]
+        : [],
+    );
+    return sections.length === 3 ? sections.join("\n\n") : text;
+  } catch {
+    return text;
+  }
+}
+
 export function Coach({ disabled, ...props }: CoachProps) {
   const [mode, open] = useState<Mode | null>(null);
   const [rooms, setRooms] = useState({ learn: empty(), interview: empty() });
@@ -230,7 +247,7 @@ function Chat({
               />
             </div>
           ))}
-          {recap && <Bubble label="面试点评" text={recap} />}
+          {recap && <Bubble label="面试点评" text={formatRecap(recap)} />}
           {busy && pending && <Bubble self label="你" text={pending} />}
           {partial && (
             <Bubble label={busy ? "生成中" : "未完成"} text={partial} />
