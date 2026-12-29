@@ -20,6 +20,7 @@ import { progressRouter } from "./modules/progress/router";
 import { adminRouter } from "./modules/admin/router";
 import { bank } from "./modules/bank/http";
 import { speakingHttp, speakingRouter } from "./modules/speaking/router";
+import { reviewAnswer } from "./modules/quiz/review";
 const app = new Hono<App>();
 app.onError((err, c) => {
   console.error("api", err.name);
@@ -46,6 +47,7 @@ app.route("/api/speaking", speakingHttp);
 app.route("/api", legacyAccountHttp);
 const handler = new RPCHandler<RpcContext>({
   ...progressRouter,
+  reviewAnswer,
   account: accountRouter,
   admin: adminRouter,
   speaking: speakingRouter,

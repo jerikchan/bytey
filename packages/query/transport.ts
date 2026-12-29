@@ -23,7 +23,9 @@ export const rpc: ContractRouterClient<typeof contract> = createORPCClient(
         cache: "no-store",
         signal: signal(
           r,
-          /\/speaking\/(evaluate|transcribe)$/.test(new URL(r.url).pathname)
+          /\/(reviewAnswer|speaking\/(evaluate|transcribe))$/.test(
+            new URL(r.url).pathname,
+          )
             ? 70000
             : 20000,
         ),

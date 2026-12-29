@@ -13,6 +13,7 @@ import { bar } from "../../components/progress-bar";
 import { useQuiz, type Mark } from "./use-quiz";
 import { CodeBlock } from "./components/code-block";
 import { ChoiceAnswer, WrittenAnswer } from "./components/question-answer";
+import { AnswerReview } from "./components/answer-review";
 import { AnswerFeedback } from "./components/answer-feedback";
 import { Speaking } from "../speaking/speaking";
 export default function Quiz({
@@ -107,6 +108,7 @@ export default function Quiz({
       </div>
     );
   }
+  const reviewText = objective ? chosen.join("\n") : draft.trim();
   return (
     <main className="quiz quiz-v31">
       <header className="row gap-5">
@@ -229,6 +231,18 @@ export default function Quiz({
           <AnswerFeedback
             key={id}
             q={q}
+            review={
+              !oral && member ? (
+                <AnswerReview
+                  key={member + ":" + id + ":" + entry.version}
+                  member={member}
+                  qid={id}
+                  version={entry.version}
+                  question={q}
+                  answer={reviewText}
+                />
+              ) : null
+            }
             oral={oral}
             chosen={chosen}
             correct={correct}

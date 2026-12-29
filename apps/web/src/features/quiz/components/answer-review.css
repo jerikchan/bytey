@@ -1,0 +1,40 @@
+.answer-review {
+  margin: 14px 0;
+  padding: 10px 16px 14px;
+  border: 1px solid #b9e8dc;
+  border-radius: 16px;
+  background: #f2fcf9;
+}
+.answer-review .row {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.answer-review h3,
+.answer-review button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #006d57;
+}
+.answer-review button {
+  min-height: 44px;
+  padding: 0 12px;
+  background: white;
+  border: 1px solid #a6ddcd;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 900;
+}
+.answer-review small {
+  display: block;
+  margin-top: 6px;
+  color: #516778;
+  line-height: 1.6;
+}
+.fb .answer-review p {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #ccece2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

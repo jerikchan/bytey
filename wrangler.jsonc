@@ -2,7 +2,7 @@
  "name":"bytey-staging",
  "main":"apps/api/dist/worker.mjs",
  "compatibility_date":"2026-06-19",
- "compatibility_flags":["nodejs_compat"],
+ "compatibility_flags":["nodejs_compat","enable_request_signal"],
  "workers_dev":true,
  "preview_urls":false,
  "vars":{"BETTER_AUTH_URL":"https://bytey-staging.jerikchan.workers.dev"},

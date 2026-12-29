@@ -108,7 +108,11 @@ importers:
 
   apps/admin: {}
 
-  apps/api: {}
+  apps/api:
+    dependencies:
+      eventsource-parser:
+        specifier: ^3.1.2
+        version: 3.1.2
 
   apps/web: {}
 
@@ -1221,6 +1225,10 @@ packages:
 
   estree-util-is-identifier-name@3.0.0:
     resolution: {integrity: sha512-hFtqIDZTIUZ9BXLb8y4pYGyk6+wekIivNVTcmvk8NoOh+VeRn5y6cEHzbURrWbfp1fIqdVipilzj+lfaadNZmg==}
+
+  eventsource-parser@3.1.2:
+    resolution: {integrity: sha512-/5t4SYyW9BKNYLq0xUpyZlEILwcKHo60oz4fQWIUuLiWuP1rCOfEj+yKX2Yby2dgwFW+Uz3mGPN+VUKIXq+FYA==}
+    engines: {node: '>=18.0.0'}
 
   extend@3.0.2:
     resolution: {integrity: sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g==}
@@ -2531,6 +2539,8 @@ snapshots:
       '@esbuild/win32-x64': 0.28.2
 
   estree-util-is-identifier-name@3.0.0: {}
+
+  eventsource-parser@3.1.2: {}
 
   extend@3.0.2: {}
 

@@ -1,4 +1,4 @@
-# Bytey 小字节 · v3.1（验收）
+# Bytey 小字节 · v3.8（验收）
 
 [正式学习端](https://bytey.jerikchan.workers.dev/) · [验收学习端](https://bytey-staging.jerikchan.workers.dev/) · [验收题库后台](https://bytey-staging.jerikchan.workers.dev/admin/) · [AI 操作指南](apps/web/public/bank-guide.md) · [OpenAPI](apps/web/public/openapi.json) · [Agent 工作流程](.agents/skills/bytey-bank/SKILL.md)
 
@@ -16,12 +16,28 @@ pnpm test
 pnpm run test:ui
 pnpm run test:snapshot
 pnpm run test:voice
+pnpm run test:review
 pnpm run test:ux
 pnpm run test:editorial
 pnpm run test:speaking-bank
 ```
 
 构建会生成 API 规范、Worker 模块和 out 静态目录。Linux 默认使用打包的无头 Chromium，其他系统可指定 CHROME_BIN。语音回归使用模拟模型，避免测试消耗真实 AI 配额。执行 `pnpm dev` 会在本机启动带 178 道初始题的临时验收站点，仅使用本地数据库。先运行一次 build，源文件变化后重新构建、启动。开发服务器重启会清空本地练习数据。
+
+## v3.8 答题复盘与对话
+
+登录后选一道题（例如 N01），选 Orange 并检查答案。文本和代码题先点「查看参考答案」。游客和口语练习沿用原流程。
+
+- 「复盘我的回答」根据实际作答给出中文点评和英文表达。没有作答时仅提供下方两种对话入口。
+- 「知识追问」可以接着完整复盘问原理、反例和变体。试试先问“为什么最后声明的 Orange 没赢？”，再问“只删掉 ID 那条规则呢？”
+- 「模拟面试」点击开始后，AI 围绕原题用英文提问。作答后继续追问，至少答一次即可结束并请求点评。可朗读英文问题。支持浏览器听写时可选中文或英文，听写可能联网，校对文字后手动发送。没有麦克风按钮时可用系统键盘。
+- 两段对话各自保留在当前题的内存中。关闭弹窗会停止生成，同题重开保留已完成的对话和未发送的草稿。切题或刷新后清空。结束点评也只参考最近 6 轮。对话不执行代码，不影响 XP 和判分。
+
+私有 oRPC `reviewAnswer` 通过 SSE 返回文本，以 null 标记完整结束。服务端按版本读取题目，向 Workers AI 发送本题、作答和当前模式的上下文，开场提问不包含参考答案。对话采用 Qwen2.5-Coder-32B，复盘仍采用 GPT-OSS-20B。每次发送最多 2000 字符，最多附带最近 6 轮完整对话中的用户消息及截取至 3200 字符的 AI 回复。停止或失败的片段不会传入下一轮。Bytey 不把对话正文和草稿写入 D1。
+
+复用现有 AI 绑定和用量表，不需要迁移。按 UTC 日计算，普通账号复盘 5 次、两种对话合计 15 次，管理员两类各 30 次。开始面试、发送消息和结束点评各计一次。复盘每次预留 150 单位、对话每次预留 200 单位（全站共享内部预算），中断、失败和重试也可能消耗额度。
+
+构建后运行 `pnpm run test:review`，使用临时 D1、模拟模型流和移动端 Chromium。普通 `pnpm dev` 未绑定远端模型，真实生成需使用已绑定 Workers AI 的环境。
 
 ## v3.3 口语专项（仅验收环境）
 
@@ -64,7 +80,7 @@ pnpm run test:speaking-bank
 - `apps/web/src/`：app 启动与页面状态编排、routes 页面/懒加载边界、layouts 导航、features 按业务领域（account、achievements、learning-path、progress、question-bank、quiz、speaking）组织 UI 与逻辑；components 与 lib 为公共组件/工具。
 - `apps/admin/src/`：app 会话与 Query Provider，features/editor 管理题库编辑工作区、侧栏、表单和工作区状态，features/tokens 管理 AI 令牌。
 
-站内全部业务请求通过 oRPC：公开 `study.catalog / snapshot / manifest / index / questions`；私有 `sync / history / account.session / account.claimOwner / admin.overview / admin.library / admin.publish / admin.tokens.list / issue / revoke / speaking.history / transcribe / evaluate / delete`。录音使用 oRPC multipart File（非 base64 JSON），上限为 120 秒 WAV。私有端点使用 `/api/rpc`，公开端点使用 `/api/public-rpc` 的 GET RPCLink；不使用凭证发起公开请求。外部 AI 不必安装 JavaScript SDK，继续使用稳定的 `/api/bank/v1/*` REST + OpenAPI + Bearer Token，原有 REST 路径也保留兼容先前缓存的页面和 PWA。
+站内全部业务请求通过 oRPC：公开 `study.catalog / snapshot / manifest / index / questions`；私有 `sync / reviewAnswer / history / account.session / account.claimOwner / admin.overview / admin.library / admin.publish / admin.tokens.list / issue / revoke / speaking.history / transcribe / evaluate / delete`。录音使用 oRPC multipart File（非 base64 JSON），上限为 120 秒 WAV。私有端点使用 `/api/rpc`，公开端点使用 `/api/public-rpc` 的 GET RPCLink；不使用凭证发起公开请求。外部 AI 不必安装 JavaScript SDK，继续使用稳定的 `/api/bank/v1/*` REST + OpenAPI + Bearer Token，原有 REST 路径也保留兼容先前缓存的页面和 PWA。
 
 ## 学习端读取 API
 

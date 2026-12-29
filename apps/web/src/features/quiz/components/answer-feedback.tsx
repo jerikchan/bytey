@@ -8,6 +8,7 @@ import { CodeBlock } from "./code-block";
 import Verification from "./verification";
 export function AnswerFeedback({
   q,
+  review,
   oral,
   chosen,
   correctOptions,
@@ -18,6 +19,7 @@ export function AnswerFeedback({
   archived,
   queueRelated,
 }: {
+  review?: React.ReactNode;
   q: Entry["q"];
   oral: boolean;
   chosen: string[];
@@ -50,6 +52,7 @@ export function AnswerFeedback({
             : "正确答案：" + correctOptions.join("；")}
         </div>
       )}
+      {review}
       <section className="feedback-section">
         <h2>{selected ? "解析" : "参考答案"}</h2>
         <p className="answer-text">{q.answer}</p>
