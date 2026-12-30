@@ -6,7 +6,11 @@ const urls = [
   "/",
   ...fs
     .readdirSync("out", { recursive: true })
-    .filter((f) => /\.(js|css|woff2?|png|webp|webmanifest)$/.test(f))
+    .filter(
+      (f) =>
+        /\.(js|css|woff2?|png|webp|webmanifest|svg|ico)$/.test(f) &&
+        !["apple.png", "icon-192.png", "icon-512.png", "mask.png"].includes(f),
+    )
     .map((f) => "/" + f),
 ];
 // Pre-cache the small complete static asset graph in the background. Render

@@ -4,6 +4,14 @@
 
 默认配置指向独立验收 Worker `bytey-staging` 和 D1 `bytey-staging`。正式环境使用单独的 `wrangler.production.jsonc`，绑定 `bytey-production-v3`，从空白账号开始，未迁移 BY2 认证或生产用户。旧 `bytey-production` 数据库保留为回滚备份，禁止将 v3 迁移直接套在旧库。
 
+## Bytey 品牌 v1（验收）
+
+- Hypor Labs 珠光白为默认品牌，系统深色偏好使用曜石黑图标（不改变现有学习页的浅色 UI 调色）。
+- 固定资源版本与 SHA-256：`apps/web/public/brand/bytey/v1/source.json`。本站在运行时仅读取本地资源；原红熊猫学习插画 `panda.webp` 保留。
+- 学习端和管理端的导航及 favicon 使用新版标志；Apple Touch、PWA 192/512px 及兼容旧 URL 均同步使用珠光白。保留原 PWA ID、启动地址和 scope；既有 maskable 入口使用符合安全区的全出血 512px 标志。
+- Service Worker 将新 SVG/ICO 纳入版本化静态缓存并验证 MIME。构建校验资源摘要；`pnpm run test:brand` 验证移动端、主题选择和离线图标。已安装 Safari/主屏幕图标可能由系统保留旧缓存，需重新添加时再刷新。
+- 上游：[Bytey v1 manifest](https://hypor.ccwu.cc/resources/bytey/v1/manifest.json)。
+
 ## 本地验证
 
 使用 Node 24 与 pnpm 11.25.0。在仓库根目录依次执行。测试均使用临时 Miniflare D1 和独立会话，默认端口为 4452，请串行执行。

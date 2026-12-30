@@ -38,6 +38,13 @@ header b {
   color: #008965;
   font-weight: 900;
 }
+.adminBrandIcon,
+.adminBrandIcon img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
 header span {
   font-size: 15px;
   color: #213b50;
@@ -226,6 +233,13 @@ footer span {
   }
   header b {
     font-size: 21px;
+  }
+  .adminBrandIcon,
+  .adminBrandIcon img {
+    display: block;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
   }
   header span {
     font-size: 13px;

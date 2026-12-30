@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { useQuery, QueryClientProvider } from "@tanstack/react-query";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { queryClient, sessionOptions } from "../../../../packages/query/client";
 import { Gate } from "../features/account/gate";
 import { Workspace } from "../features/editor/workspace";
@@ -12,7 +12,19 @@ function Admin() {
     <div className="studio">
       <header>
         <b>
-          <BookOpen /> Bytey <span>题库管理</span>
+          <picture className="adminBrandIcon">
+            <source
+              media="(prefers-color-scheme: dark)"
+              srcSet="/brand/bytey/v1/svg/obsidian.svg"
+            />
+            <img
+              src="/brand/bytey/v1/svg/pearl.svg"
+              width={34}
+              height={34}
+              alt=""
+            />
+          </picture>
+          Bytey <span>题库管理</span>
         </b>
         <a href="/">
           <ArrowLeft />
