@@ -4,12 +4,17 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "../database/schema";
 import type { Ai, D1Database, RateLimit } from "@cloudflare/workers-types";
 import type { Identity } from "../contracts/contracts";
-export type Env = {
+import {
+  applicationOriginAllowed,
+  oauthOriginAllowed,
+  type OriginConfig,
+} from "../security/origins";
+export type { SocialProvider } from "../security/origins";
+export type Env = OriginConfig & {
   DB: D1Database;
   AI?: Ai;
   AUTH_LIMIT: RateLimit;
   BETTER_AUTH_URL: string;
-  AUTH_ALLOWED_ORIGINS?: string;
   BETTER_AUTH_SECRET: string;
   SOCIAL_AUTH_ENABLED?: string;
   GITHUB_CLIENT_ID?: string;
@@ -19,29 +24,25 @@ export type Env = {
 };
 export type App = { Bindings: Env; Variables: { user: Identity | null } };
 // The staging runtime has no enable flag; credentials alone never enable OAuth.
-export type SocialProvider = "github" | "google";
-export function trustedOrigins(env: Env) {
-  return [...new Set([env.BETTER_AUTH_URL, ...(env.AUTH_ALLOWED_ORIGINS ?? "").split(",").map(v => v.trim()).filter(Boolean)].map(v => new URL(v).origin))];
-}
-export function providerStatus(env: Env, origin = env.BETTER_AUTH_URL) {
+export function providerStatus(env: Env, origin: string) {
   const enabled = env.SOCIAL_AUTH_ENABLED === "true";
   return {
     github:
       enabled &&
-      trustedOrigins(env).includes(origin) &&
+      oauthOriginAllowed(env, origin, "github") &&
       !!env.GITHUB_CLIENT_ID?.trim() &&
       !!env.GITHUB_CLIENT_SECRET?.trim(),
     google:
       enabled &&
-      trustedOrigins(env).includes(origin) &&
+      oauthOriginAllowed(env, origin, "google") &&
       !!env.GOOGLE_CLIENT_ID?.trim() &&
       !!env.GOOGLE_CLIENT_SECRET?.trim(),
   };
 }
 export function auth(env: Env, request: Request) {
   const origin = new URL(request.url).origin;
-  const origins = trustedOrigins(env);
-  if (!origins.includes(origin)) throw new Error("Untrusted auth host");
+  if (!applicationOriginAllowed(env, origin))
+    throw new Error("Untrusted application host");
   const status = providerStatus(env, origin);
   return betterAuth({
     appName: "Bytey",
@@ -49,7 +50,9 @@ export function auth(env: Env, request: Request) {
       allowedHosts: [new URL(origin).host],
       protocol: new URL(origin).protocol === "https:" ? "https" : "http",
     },
-    trustedOrigins: origins,
+    // Session/email auth use the approved application host, independently of OAuth.
+    // Restrict callback/CSRF trust to this request host, not every application alias.
+    trustedOrigins: [origin],
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(drizzle(env.DB, { schema }), {
       provider: "sqlite",

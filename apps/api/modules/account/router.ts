@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { createMiddleware } from "hono/factory";
 import { ORPCError } from "@orpc/server";
 import {
   auth,
@@ -7,7 +6,7 @@ import {
   type App,
   type SocialProvider,
 } from "../../../../packages/auth";
-import type { Identity } from "../../../../packages/contracts/contracts";
+import { sameOriginAuthHeaders } from "../../../../packages/security/origins";
 import { os, requireUser } from "../../context";
 import { claimOwner } from "./service";
 export const accountRouter = {
@@ -40,7 +39,7 @@ authHttp.post("/sign-in/social", async (c) => {
     return c.json({ error: "此登录方式暂不可用" }, 404);
   if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
   // Do not let a caller supply scopes, ID tokens, or arbitrary redirect targets.
-  const headers = new Headers(c.req.raw.headers);
+  const headers = sameOriginAuthHeaders(c.req.raw);
   headers.delete("content-length");
   headers.set("content-type", "application/json");
   return auth(c.env, c.req.raw).handler(
@@ -64,34 +63,20 @@ authHttp.get("/callback/:provider", async (c) => {
   )
     return c.json({ error: "此登录方式暂不可用" }, 404);
   if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
-  return auth(c.env, c.req.raw).handler(c.req.raw);
+  return auth(c.env, c.req.raw).handler(
+    new Request(c.req.raw, { headers: sameOriginAuthHeaders(c.req.raw) }),
+  );
 });
 authHttp.on(
   "POST",
   ["/sign-up/email", "/sign-in/email", "/sign-out"],
   async (c) => {
     if (!(await allowedAttempt(c))) return c.json({ error: "请稍后重试" }, 429);
-    return auth(c.env, c.req.raw).handler(c.req.raw);
+    return auth(c.env, c.req.raw).handler(
+      new Request(c.req.raw, { headers: sameOriginAuthHeaders(c.req.raw) }),
+    );
   },
 );
-export const resolveSession = createMiddleware<App>(async (c, next) => {
-  c.set("user", null);
-  if (c.req.header("cookie")) {
-    const headers = new Headers(c.req.raw.headers);
-    headers.set("host", new URL(c.req.url).host);
-    headers.delete("x-forwarded-host");
-    headers.delete("x-forwarded-proto");
-    const session = await auth(c.env, c.req.raw).api.getSession({ headers });
-    if (session) {
-      const role = await c.env.DB.prepare("SELECT role FROM members WHERE id=?")
-        .bind(session.user.id)
-        .first<Identity["role"]>("role");
-      if (role)
-        c.set("user", { id: session.user.id, name: session.user.name, role });
-    }
-  }
-  await next();
-});
 export const legacyAccountHttp = new Hono<App>();
 legacyAccountHttp.get("/session", (c) => c.json(c.get("user")));
 legacyAccountHttp.post("/owner", async (c) => {

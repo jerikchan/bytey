@@ -10,7 +10,9 @@
   "vars": {
     "BETTER_AUTH_URL": "https://bytey.cc.cd",
     "SOCIAL_AUTH_ENABLED": "true",
-    "AUTH_ALLOWED_ORIGINS": "https://bytey.jerikchan.workers.dev"
+    "APP_ALLOWED_ORIGINS": "https://bytey.cc.cd,https://bytey.jerikchan.workers.dev,https://bytey.hypor.ccwu.cc",
+    "GITHUB_OAUTH_ALLOWED_ORIGINS": "https://bytey.cc.cd,https://bytey.jerikchan.workers.dev",
+    "GOOGLE_OAUTH_ALLOWED_ORIGINS": "https://bytey.cc.cd,https://bytey.jerikchan.workers.dev"
   },
   "ai": {
     "binding": "AI",
