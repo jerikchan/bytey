@@ -15,6 +15,7 @@
     "test:snapshot": "node --import tsx tests/snapshot.mjs",
     "test:update": "node --import tsx tests/update.mjs",
     "test:oauth": "node --import tsx tests/oauth.mjs",
+    "test:origins": "node --import tsx tests/origins.mjs",
     "test:karat": "node --import tsx tests/karat.mjs"
   },
   "keywords": [],

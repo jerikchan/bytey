@@ -19,6 +19,9 @@ export async function local(
       bindings: {
         BETTER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
         BETTER_AUTH_URL: base,
+        APP_ALLOWED_ORIGINS: base,
+        GITHUB_OAUTH_ALLOWED_ORIGINS: base,
+        GOOGLE_OAUTH_ALLOWED_ORIGINS: base,
         ...bindings,
       },
       assets: {
@@ -32,16 +35,28 @@ export async function local(
     const db = await mf.getD1Database("DB");
     const dir = "packages/database/migrations";
     for (const f of readdirSync(dir).sort()) {
-      const sql = readFileSync(dir + "/" + f, "utf8").replace(
-        /^CREATE TRIGGER [^]*?^END;/gm,
-        (t) => t.replace(/\n/g, " "),
-      );
-      for (const stmt of sql
-        .replace(/^CREATE TABLE [^]*?\);/gm, (t) => t.replace(/\n/g, " "))
-        .split("\n")
-        .map((s) => s.trim())
-        .filter((s) => s && !s.startsWith("--")))
-        await db.prepare(stmt).run();
+      // The fixture migrations contain multiline CREATE/INSERT statements and
+      // trigger bodies; do not split a single SQL statement on every newline.
+      const statements: string[] = [];
+      let pending = "";
+      let trigger = false;
+      for (const line of readFileSync(dir + "/" + f, "utf8").split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("--")) continue;
+        if (!pending) trigger = /^CREATE TRIGGER\b/i.test(trimmed);
+        pending += (pending ? "\n" : "") + trimmed;
+        if (
+          (trigger &&
+            (/^END;$/i.test(trimmed) ||
+              (!pending.includes("\n") && /\bEND;$/i.test(trimmed)))) ||
+          (!trigger && trimmed.endsWith(";"))
+        ) {
+          statements.push(pending);
+          pending = "";
+        }
+      }
+      if (pending) throw new Error("Incomplete fixture migration: " + f);
+      for (const statement of statements) await db.prepare(statement).run();
     }
     await db.batch(seed().map((r) => db.prepare(r.sql).bind(...r.params)));
     return { db, base, mf };

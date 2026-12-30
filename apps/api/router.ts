@@ -3,7 +3,8 @@ import { RPCHandler } from "@orpc/server/fetch";
 import type { App } from "../../packages/auth";
 import type { RpcContext } from "./context";
 import {
-  requestGuard,
+  applicationHostGuard,
+  mutationOriginGuard,
   limit,
   audioLimit,
   rawAudioLimit,
@@ -13,9 +14,9 @@ import { publicStudyHttp } from "./modules/study/router";
 import {
   authHttp,
   legacyAccountHttp,
-  resolveSession,
   accountRouter,
 } from "./modules/account/router";
+import { resolveSession } from "./middleware/session";
 import { progressRouter } from "./modules/progress/router";
 import { adminRouter } from "./modules/admin/router";
 import { bank } from "./modules/bank/http";
@@ -25,7 +26,8 @@ app.onError((err, c) => {
   console.error("api", err.name);
   return c.json({ error: "服务暂不可用，请稍后重试" }, 503);
 });
-app.use("/api/*", requestGuard);
+// Host validation and write-origin checks precede all API routes.
+app.use("/api/*", applicationHostGuard, mutationOriginGuard);
 app.route("/api", publicStudyHttp);
 app.use("/api/*", (c, next) => {
   const path = c.req.path;

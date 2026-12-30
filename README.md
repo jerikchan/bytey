@@ -123,11 +123,12 @@ npx wrangler deploy --config wrangler.production.jsonc
 
 ### 登录配置
 
-- 验收 Worker 不设置 SOCIAL_AUTH_ENABLED，不需要第三方 OAuth 密钥，保持游客和邮箱登录。生产 Worker 设 SOCIAL_AUTH_ENABLED=true。服务端只有在对应 client ID 和 secret 均存在时才启用 provider；oRPC account.providers 只返回布尔值，前端保留不可点击的未配置选项。
-- GitHub：使用已有 OAuth App，Authorization callback URL 为 `https://bytey.jerikchan.workers.dev/api/auth/callback/github`。
-- Google：Web application OAuth client，Authorized redirect URI 为 `https://bytey.jerikchan.workers.dev/api/auth/callback/google`。
-- 仅在生产 Worker Secrets 中设置 GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET、GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET；绝不写入 Git、前端或构建环境。配置完整即启用，无需修改源码。Better Auth 负责 OAuth state、回调、账号关联与会话，Hono 限定可用 provider、固定同源跳转与限流。
-- 验收命令：`pnpm test:oauth` 验证 provider 状态、授权 URL、无效回调状态和调用者参数限制；`pnpm test:update` 启动本地浏览器模拟两次静态发布，验证练习中延迟激活、坏版本回退、手动重试。
+- **应用域名、OAuth 与身份会话独立配置。** `APP_ALLOWED_ORIGINS` 为精确、逗号分隔的应用来源白名单；公开 API 只要求应用域名获准，不需要 OAuth 或用户会话。未列入的域名默认拒绝。HTTPS 为生产要求，本地仅允许 loopback HTTP。
+- `GITHUB_OAUTH_ALLOWED_ORIGINS` 与 `GOOGLE_OAUTH_ALLOWED_ORIGINS` 分别列出已在对应提供商登记回调的域名，且必须属于应用白名单。验收 Worker 不设置 SOCIAL_AUTH_ENABLED；生产设为 true，且对应 OAuth 密钥齐全才启用 provider。
+- 在生产中新域名 `https://bytey.hypor.ccwu.cc` 已加入应用列表；保留 `https://bytey.cc.cd` 和 Workers.dev 地址。新域名的邮箱/会话可正常工作，但第三方登录仅在完成对应提供商回调配置并加入该 provider 白名单后启用。回调路径为 `/api/auth/callback/github` 或 `/api/auth/callback/google`，原域名回调不删除。会话 Cookie 按域保存，不承诺跨域共享登录；临时游客本机记录也按浏览器 Origin 隔离。
+- `BETTER_AUTH_URL` 保留为现有默认 URL（同时用于原有的题库发布环境限制），不再隐式授权应用域名或 OAuth。Better Auth 使用当前已验证请求域名、同源 callback 和独立会话；Hono 的写操作同源检查、客户端标记、授权级别及限流保持不变。
+- 仅在生产 Worker Secrets 配置 GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET、GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET；绝不写入 Git、前端或构建环境。
+- 验收命令：`pnpm test:origins` 验证新域名公开 API、单独启用 provider、邮箱注册会话、错误域名、伪造转发头、跨域写请求和管理员/令牌限制；`pnpm test:oauth` 验证授权 URL、回调状态、错误来源与调用者参数限制；`pnpm test:update` 验证应用更新。
 - 自动部署：Cloudflare Workers Builds 监听 main，构建运行 pnpm install --frozen-lockfile、pnpm typecheck、pnpm build，部署使用 wrangler.production.jsonc；不执行 D1 迁移或题库发布。
 
 ## v3.6 专项练习
