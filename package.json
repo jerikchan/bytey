@@ -1,6 +1,6 @@
 {
   "name": "bytey",
-  "version": "3.7.1",
+  "version": "3.7.2",
   "description": "Bytey 小字节 — A little smarter, byte by byte.",
   "scripts": {
     "dev": "node --import tsx scripts/dev.mjs",
@@ -16,7 +16,8 @@
     "test:update": "node --import tsx tests/update.mjs",
     "test:oauth": "node --import tsx tests/oauth.mjs",
     "test:origins": "node --import tsx tests/origins.mjs",
-    "test:karat": "node --import tsx tests/karat.mjs"
+    "test:karat": "node --import tsx tests/karat.mjs",
+    "test:brand": "node --import tsx tests/brand.mjs"
   },
   "keywords": [],
   "author": "",

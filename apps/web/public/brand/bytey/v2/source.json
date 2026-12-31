@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "slug": "bytey",
+  "version": "v2",
+  "primary": "snow",
+  "dark": "obsidian",
+  "manifest": "https://hypor.ccwu.cc/resources/bytey/v2/manifest.json",
+  "files": [
+    {
+      "path": "svg/mark-ink.svg",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/svg/mark-ink.svg",
+      "size": 1804,
+      "sha256": "94bc204468088bafa7f5dcbe940e91c4e81d45283e0640a9c8153433b9892334"
+    },
+    {
+      "path": "svg/mark-white.svg",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/svg/mark-white.svg",
+      "size": 1806,
+      "sha256": "91e2c7bf4a994d1b2acb04b0f1a1b3d337db52f099fa561f9ff052a6a981cb0c"
+    },
+    {
+      "path": "svg/obsidian.svg",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/svg/obsidian.svg",
+      "size": 5052,
+      "sha256": "73e49a6daecfe7aaef9acb1f4ac8aade347022fc02da4c1b8aee3bf267153774"
+    },
+    {
+      "path": "svg/snow.svg",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/svg/snow.svg",
+      "size": 5010,
+      "sha256": "93d67506851756961f1cd271a5274a5284cee51e86fb86e1a7bbf10d4c1444ae"
+    },
+    {
+      "path": "svg/wordmark-on-dark.svg",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/svg/wordmark-on-dark.svg",
+      "size": 7288,
+      "sha256": "3684079a592f8a8c8fa82512ef2f1741c3dfae1c956f005e7335350e678dff72"
+    },
+    {
+      "path": "svg/wordmark-on-light.svg",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/svg/wordmark-on-light.svg",
+      "size": 7289,
+      "sha256": "cfbc26e1d002612897618a730e25bffd0803c685881121112d3d3876b7071f9f"
+    },
+    {
+      "path": "web/apple-touch-icon.png",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/web/apple-touch-icon.png",
+      "size": 17262,
+      "sha256": "5f3d4cb62fcf2dbee0465071a6bf18da314c75a6ca83bc34f029d2dc0e252b44"
+    },
+    {
+      "path": "web/favicon-16.png",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/web/favicon-16.png",
+      "size": 614,
+      "sha256": "a955367685386356bd86f434e5534896bab48c6279e2092d16340f246f94a35f"
+    },
+    {
+      "path": "web/favicon-32.png",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/web/favicon-32.png",
+      "size": 1602,
+      "sha256": "1fb9ad50bd11c215354a962714cf9e9d6d6598208c87ac01d51860da337deea2"
+    },
+    {
+      "path": "web/favicon-48.png",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/web/favicon-48.png",
+      "size": 2569,
+      "sha256": "6930d188e76519f2f082cb3f718de8b7a778c804a4ecd25b6cdfea584ea48367"
+    },
+    {
+      "path": "web/favicon.ico",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/web/favicon.ico",
+      "size": 4660,
+      "sha256": "6b9090cbb137dcb24bb7f6882018d204077fe4af5bed1811a851521b35bf28a9"
+    },
+    {
+      "path": "web/favicon.svg",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/web/favicon.svg",
+      "size": 1456,
+      "sha256": "48c6e66af0f7792a7765b6e22ce0aa5f0eb41373ab491b3ade424a53313a291a"
+    },
+    {
+      "path": "web/icon-192.png",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/web/icon-192.png",
+      "size": 19243,
+      "sha256": "fd6aba104a20e1e14e1ad21796cb659937160ebd67d4395478461fa6af08b6c2"
+    },
+    {
+      "path": "web/icon-512.png",
+      "url": "https://hypor.ccwu.cc/resources/bytey/v2/web/icon-512.png",
+      "size": 67974,
+      "sha256": "cb9a9ab67f9bf0072279b5262ce640fdcc00d1fd327de2458dd1518a7d502930"
+    }
+  ]
+}

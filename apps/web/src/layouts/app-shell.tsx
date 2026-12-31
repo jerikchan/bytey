@@ -1,15 +1,19 @@
 import type { ReactNode } from "react";
-import {
-  CodeXml,
-  House,
-  Layers,
-  RotateCcw,
-  Mic,
-  Trophy,
-  Settings,
-} from "lucide-react";
+import { House, Layers, RotateCcw, Mic, Trophy, Settings } from "lucide-react";
 const nav = ["学习路径", "全部题库", "错题复习", "英语口语", "学习成就"];
 const icons = [House, Layers, RotateCcw, Mic, Trophy];
+function BrandIcon({ size }: { size: number }) {
+  const base = "/brand/bytey/v2/svg/";
+  return (
+    <picture className="byteyBrandIcon">
+      <source
+        media="(prefers-color-scheme: dark)"
+        srcSet={base + "obsidian.svg"}
+      />
+      <img src={base + "snow.svg"} width={size} height={size} alt="" />
+    </picture>
+  );
+}
 export function AppShell({
   page,
   goto,
@@ -37,9 +41,7 @@ export function AppShell({
           aria-label="Bytey 小字节 · 首页"
           onClick={() => goto(0)}
         >
-          <span>
-            <CodeXml size={29} strokeWidth={3.2} />
-          </span>
+          <BrandIcon size={40} />
           Bytey <small>小字节</small>
         </button>
         <nav aria-label="主导航">
@@ -77,6 +79,7 @@ export function AppShell({
           aria-label="Bytey 小字节 · 首页"
           onClick={() => goto(0)}
         >
+          <BrandIcon size={26} />
           Bytey
         </button>
         {stats}

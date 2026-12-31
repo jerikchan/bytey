@@ -1,4 +1,13 @@
 // The build inserts the cache name and content list before this script.
+function hasStaticMime(path, mime) {
+  if (path.endsWith(".js")) return /javascript|ecmascript/.test(mime);
+  if (path.endsWith(".css")) return mime.includes("text/css");
+  if (path.endsWith(".svg")) return mime.includes("image/svg+xml");
+  if (path.endsWith(".png")) return mime.includes("image/png");
+  if (path.endsWith(".ico"))
+    return /image\/(x-icon|vnd\.microsoft\.icon)/.test(mime);
+  return true;
+}
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -13,8 +22,7 @@ self.addEventListener("install", (event) => {
             if (
               !res.ok ||
               (u !== "/" && mime.includes("text/html")) ||
-              (u.endsWith(".js") && !/javascript|ecmascript/.test(mime)) ||
-              (u.endsWith(".css") && !mime.includes("text/css")) ||
+              !hasStaticMime(u, mime) ||
               (u === "/" &&
                 (!mime.includes("text/html") ||
                   !(await res.clone().text()).includes(
@@ -116,9 +124,7 @@ self.addEventListener("fetch", (event) => {
       }
       const res = await fetch(r);
       const mime = res.headers.get("content-type") || "";
-      const valid =
-        (!target.endsWith(".js") || /javascript|ecmascript/.test(mime)) &&
-        (!target.endsWith(".css") || mime.includes("text/css"));
+      const valid = !mime.includes("text/html") && hasStaticMime(target, mime);
       if (!valid) return new Response("Asset unavailable", { status: 404 });
       if (res.ok && urls.includes(target))
         await c.put(target, res.clone()).catch(() => {});

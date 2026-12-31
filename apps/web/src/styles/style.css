@@ -114,7 +114,20 @@ aside {
   font-weight: 900;
   margin: 0 auto 40px;
 }
-.brand span,
+.byteyBrandIcon {
+  display: block;
+  flex-shrink: 0;
+  line-height: 0;
+}
+.byteyBrandIcon img {
+  display: block;
+  object-fit: contain;
+}
+.brand .byteyBrandIcon,
+.brand .byteyBrandIcon img {
+  width: 40px;
+  height: 40px;
+}
 .courseBadge {
   background: var(--teal);
   color: white;
@@ -1466,6 +1479,10 @@ body {
     gap: clamp(10px, 4vw, 28px);
   }
   .mobileHome {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 5px;
     color: #00ad80;
     font-size: 25px;
     letter-spacing: -1px;
@@ -1483,6 +1500,11 @@ body {
 @media (max-width: 370px) {
   .mobileHome {
     font-size: 21px;
+    gap: 4px;
+  }
+  .mobileHome .byteyBrandIcon img {
+    width: 22px;
+    height: 22px;
   }
   .mobile .stats button {
     font-size: 13px;
